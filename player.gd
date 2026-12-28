@@ -13,10 +13,14 @@ func _ready() -> void:
     _ensure_input("move_left", [KEY_A, KEY_LEFT])
     _ensure_input("move_right", [KEY_D, KEY_RIGHT])
 
+var can_move := true
+
 func _physics_process(_delta: float) -> void:
     var direction := Input.get_vector("move_left", "move_right", "move_up", "move_down")
     if mobile_direction != Vector2.ZERO:
         direction = mobile_direction.normalized()
+    if not can_move:
+        direction = Vector2.ZERO
     if direction != Vector2.ZERO:
         facing = direction
     velocity = direction * speed

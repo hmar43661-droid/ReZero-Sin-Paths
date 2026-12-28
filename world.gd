@@ -39,6 +39,7 @@ func _ready() -> void:
     _show_sin_selection()
 
 func _process(_delta: float) -> void:
+    player.can_move = not dialogue_panel.visible and not is_instance_valid(sin_panel)
     if Input.is_action_just_pressed("interact") and not dialogue_panel.visible and not sin_panel.visible:
         _interact()
 
@@ -65,6 +66,13 @@ func _draw() -> void:
     _draw_building(Vector2(170,620), "بيت قديم", Color("#9b815c"))
     _draw_building(Vector2(930,650), "مبنى الحرس", Color("#6b7894"))
     _draw_building(Vector2(590,90), "بوابة السوق", Color("#8c7654"))
+    # الشخصيات
+    for item in interactables:
+        if item.type == "npc":
+            var p: Vector2 = item.position
+            draw_circle(p + Vector2(0, -8), 7, Color("#f1c5a4"))
+            draw_rect(Rect2(p.x - 7, p.y - 2, 14, 15), Color("#7b5ea7"))
+            draw_string(ThemeDB.fallback_font, p + Vector2(-20, -20), item.title, HORIZONTAL_ALIGNMENT_CENTER, 40, 12, Color.WHITE)
 
 func _draw_building(pos: Vector2, label: String, wall: Color) -> void:
     draw_rect(Rect2(pos.x-65,pos.y-42,130,88), wall)
@@ -90,11 +98,17 @@ func _setup_world() -> void:
     _add_door("مبنى الحرس", Vector2(930, 700), "guard", "ما الذي يفتح الأبواب دون أن يتحرك؟", "المفتاح")
 
 func _add_solid_border() -> void:
-    var body := StaticBody2D.new()
-    var shape := RectangleShape2D.new()
-    shape.size = Vector2(WORLD_SIZE.x, 20)
-    var c := CollisionShape2D.new(); c.shape = shape; c.position = Vector2(WORLD_SIZE.x/2, 0); body.add_child(c)
-    add_child(body)
+    var w := WORLD_SIZE.x
+    var h := WORLD_SIZE.y
+    for r in [Rect2(0, -20, w, 20), Rect2(0, h, w, 20), Rect2(-20, 0, 20, h), Rect2(w, 0, 20, h)]:
+        var body := StaticBody2D.new()
+        var shape := RectangleShape2D.new()
+        shape.size = r.size
+        var c := CollisionShape2D.new()
+        c.shape = shape
+        c.position = r.get_center()
+        body.add_child(c)
+        add_child(body)
 
 func _add_interactable(title: String, pos: Vector2, id: String) -> void:
     interactables.append({"title": title, "position": pos, "id": id, "type": "npc"})
@@ -193,12 +207,16 @@ func _try_door(item: Dictionary) -> void:
     var id: String = item.id
     if unlocked.get(id, false):
         _enter_location(str(item.title), id); return
-    var box := ConfirmationDialog.new(); box.title = "لغز: " + str(item.title); box.dialog_text = str(item.question)
-    var line := LineEdit.new(); line.placeholder_text = "اكتب إجابتك"; box.add_child(line); add_child(box)
+    var box := ConfirmationDialog.new(); box.title = "لغز: " + str(item.title)
+    var content := VBoxContainer.new()
+    var question := Label.new(); question.text = str(item.question)
+    var line := LineEdit.new(); line.placeholder_text = "اكتب إجابتك"
+    content.add_child(question); content.add_child(line); box.add_child(content); add_child(box)
+    box.register_text_enter(line)
     box.confirmed.connect(func():
         if line.text.strip_edges().to_lower() == str(item.answer).to_lower():
             unlocked[id] = true; _message("تم حل اللغز! أصبح المكان مفتوحاً.");
-            if id == "old_house": insignia_found = true
+            _enter_location(str(item.title), id)
         else: _message("الإجابة غير صحيحة. حاول مرة أخرى.")
         box.queue_free()
     )

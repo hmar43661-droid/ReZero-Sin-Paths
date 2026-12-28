@@ -19,11 +19,38 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: android-actions/setup-android@v3
-
       - name: Install Android packages
-        run: sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0" "platforms;android-34"'
 
       - uses: chickensoft-games/setup-godot@v2
         with:
-          version: 4
+          version: 4.3.0
+          use-dotnet: false
+          include-templates: true
+
+      - name: Configure Android export
+        run: |
+          keytool -genkeypair -keystore "$HOME/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.3.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Export Android APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --import
+          godot --headless --path . --export-debug "Android" build/ReZero.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReZero-Android-APK
+          path: build/ReZero.apk
+          if-no-files-found: error
