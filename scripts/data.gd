@@ -10,6 +10,7 @@ const UI := {
 	"subtitle": ["Sin Paths  ·  fan game", "مسارات الخطيئة  ·  لعبة معجبين"],
 	"sin_title": ["Choose your Sin Path", "اختر مسار الخطيئة"],
 	"locked": ["Coming soon", "قريباً"], "loop": ["Loop", "الدورة"],
+	"music": ["Music", "الموسيقى"], "sound": ["Sounds", "المؤثرات"], "on": ["On", "شغالة"], "off": ["Off", "مطفية"],
 	"talk": ["Talk", "تحدث"], "enter": ["Enter", "ادخل"],
 }
 const SINS := [["Pride", "الكبرياء"], ["Wrath", "الغضب"], ["Greed", "الجشع"], ["Sloth", "الكسل"], ["Lust", "الشهوة"], ["Gluttony", "الشراهة"], ["Envy", "الحسد"]]
@@ -98,6 +99,11 @@ const SCENES := {
 	],
 	"after": [["emilia", "Come by the mansion soon. Lord Roswaal will want to meet you.", "مرّ على القصر قريباً. اللورد روزوال يريد يشوفك."]],
 	"locked_door": [["", "The door is shut. There's no reason to go in yet.", "الباب مقفول. بعد ماكو سبب تدخل."]],
+}
+# Subaru's face for particular lines: scene -> line number -> mood
+const MOODS := {
+	"intro": {1: "shocked", 2: "worried"}, "again": {1: "worried"}, "meet": {1: "happy", 4: "confused"},
+	"deal": {0: "happy"}, "save": {0: "shocked"}, "end": {1: "happy"},
 }
 const CHOICES := {
 	"trade": [["Offer your phone", "اعرض موبايلك"], ["Snatch the insignia", "اخطف الشارة"]],

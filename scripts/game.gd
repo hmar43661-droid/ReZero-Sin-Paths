@@ -3,8 +3,9 @@ extends Node2D
 const D := preload("res://scripts/data.gd")
 const Touch := preload("res://scripts/touch.gd")
 const T := 48
-const MAP := Vector2i(40, 26)
-const SPEED := 230.0
+const MAP := Vector2i(40, 31)
+const WALK := 150.0
+const RUN := 260.0
 const SAVE := "user://save.cfg"
 
 var lang := 0
@@ -33,11 +34,27 @@ var line_index := 0
 var after: Callable
 var typing := 0.0
 var walk_time := 0.0
+var music_on := true
+var sound_on := true
+var music: AudioStreamPlayer
+var voices: Array[AudioStreamPlayer] = []
+var voice_next := 0
+var song := ""
+var anim := ""
+var facing_up := false
+var step_clock := 0.0
+var last_blip := 0
+var daylight: CanvasModulate
+var effects: Node2D
+var clouds: Array[Sprite2D] = []
+var glows: Array[Sprite2D] = []
+var scene_name := ""
 var idle_time := 0.0
 var theme_res: Theme
 
 func _ready() -> void:
 	_load()
+	_build_audio()
 	_apply_settings()
 	_setup_input()
 	theme_res = _make_theme()
@@ -53,13 +70,15 @@ func _load() -> void:
 	lang = c.get_value("s", "lang", 0)
 	high = c.get_value("s", "high", true)
 	fps = c.get_value("s", "fps", 90)
+	music_on = c.get_value("s", "music", true)
+	sound_on = c.get_value("s", "sound", true)
 	sin_index = c.get_value("g", "sin", -1)
 	step = c.get_value("g", "step", 0)
 	loops = c.get_value("g", "loops", 0)
 
 func _store() -> void:
 	var c := ConfigFile.new()
-	for pair in [["s", "lang", lang], ["s", "high", high], ["s", "fps", fps], ["g", "sin", sin_index], ["g", "step", step], ["g", "loops", loops]]:
+	for pair in [["s", "music", music_on], ["s", "sound", sound_on], ["s", "lang", lang], ["s", "high", high], ["s", "fps", fps], ["g", "sin", sin_index], ["g", "step", step], ["g", "loops", loops]]:
 		c.set_value(pair[0], pair[1], pair[2])
 	c.save(SAVE)
 
@@ -68,6 +87,38 @@ func _apply_settings() -> void:
 	# Low quality renders at 720p and upscales, which is much lighter on weak phones.
 	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if high else Window.CONTENT_SCALE_MODE_VIEWPORT
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED if fps > 60 else DisplayServer.VSYNC_ENABLED)
+
+# ---------- audio ----------
+func _build_audio() -> void:
+	music = AudioStreamPlayer.new()
+	music.volume_db = -9.0
+	add_child(music)
+	for i in 6:
+		var v := AudioStreamPlayer.new()
+		add_child(v)
+		voices.append(v)
+
+func _sfx(name: String) -> void:
+	if not sound_on:
+		return
+	var v := voices[voice_next]
+	voice_next = (voice_next + 1) % voices.size()
+	v.stream = load("res://assets/audio/%s.wav" % name)
+	v.play()
+
+func _music(name: String) -> void:
+	if not music_on:
+		music.stop()
+		song = ""
+		return
+	if song == name:
+		return
+	song = name
+	var stream: AudioStreamWAV = load("res://assets/audio/%s.wav" % name)
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = int(stream.get_length() * stream.mix_rate)
+	music.stream = stream
+	music.play()
 
 func _setup_input() -> void:
 	var map := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "up": [KEY_W, KEY_UP], "down": [KEY_S, KEY_DOWN], "act": [KEY_E, KEY_SPACE]}
@@ -156,9 +207,9 @@ func _build_world() -> void:
 			g.position = Vector2(x, y) * T
 			g.z_index = -20
 			add_child(g)
-	_ground("slum", 27, 16, 13, 10)
+	_ground("slum", 27, 16, 13, 15)
 	_ground("path", 0, 11, 40, 4)
-	_ground("path", 17, 0, 5, 26)
+	_ground("path", 17, 0, 5, 31)
 	_ground("path", 13, 8, 13, 10)
 	_ground("path", 22, 20, 10, 3)
 	world = Node2D.new()
@@ -189,9 +240,21 @@ func _build_world() -> void:
 	circle.radius = 16
 	shape.shape = circle
 	player.add_child(shape)
-	var visual := _character("subaru", Vector2.ZERO, 118)
-	player_sprite = visual.get_child(1)
+	var visual := Node2D.new()
+	var shadow := Polygon2D.new()
+	var points := PackedVector2Array()
+	for i in 16:
+		points.append(Vector2(cos(TAU * i / 16.0) * 22, sin(TAU * i / 16.0) * 7))
+	shadow.polygon = points
+	shadow.color = Color(0, 0, 0, 0.3)
+	visual.add_child(shadow)
+	player_sprite = Sprite2D.new()
+	player_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	player_sprite.offset = Vector2(0, -56)
+	player_sprite.scale = Vector2(1.1, 1.1)
+	visual.add_child(player_sprite)
 	player.add_child(visual)
+	_pose("idle")
 	var cam := Camera2D.new()
 	cam.position = Vector2(0, -40)
 	cam.zoom = Vector2(1.4, 1.4)
@@ -210,11 +273,108 @@ func _build_world() -> void:
 		npcs[n[0]] = holder
 		if n[0] in ["emilia", "reinhard"]:
 			_solid(n[1], Vector2(34, 20))
+	_decorate(size)
 	spots = [
 		{"id": "emilia", "pos": Vector2(936, 650)}, {"id": "reinhard", "pos": Vector2(620, 700)},
 		{"id": "vendor", "pos": Vector2(1210, 540)}, {"id": "loot", "pos": Vector2(1610, 1030)},
 		{"id": "inn", "pos": Vector2(320, 500)}, {"id": "shop", "pos": Vector2(1530, 500)}, {"id": "guard", "pos": Vector2(380, 980)},
 	]
+
+func _decor(tex: String, x: float, y: float, solid := Vector2.ZERO) -> void:
+	var holder := Node2D.new()
+	holder.position = Vector2(x, y)
+	var s := Sprite2D.new()
+	s.texture = _tex(tex)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.offset = Vector2(0, -s.texture.get_height() / 2.0)
+	holder.add_child(s)
+	world.add_child(holder)
+	if solid != Vector2.ZERO:
+		_solid(Vector2(x, y - solid.y / 2.0), solid)
+
+func _glow(pos: Vector2, radius: int) -> void:
+	var g := Gradient.new()
+	g.set_color(0, Color(1.0, 0.8, 0.4, 0.55))
+	g.set_color(1, Color(1.0, 0.8, 0.4, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.width = radius * 2
+	t.height = radius * 2
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	var s := Sprite2D.new()
+	s.texture = t
+	s.position = pos
+	s.z_index = 5
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	s.material = m
+	s.visible = false
+	add_child(s)
+	glows.append(s)
+
+func _particles(pos: Vector2, color: Color, amount: int, life: float, gravity: Vector2, spread: Vector2, speed: float, dot: float) -> void:
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.amount = amount
+	p.lifetime = life
+	p.preprocess = life
+	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	p.emission_rect_extents = spread
+	p.direction = Vector2(0, -1)
+	p.spread = 40.0
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = gravity
+	p.scale_amount_min = dot * 0.6
+	p.scale_amount_max = dot
+	p.color = color
+	p.z_index = 6
+	effects.add_child(p)
+
+func _decorate(size: Vector2) -> void:
+	var taken: Array[Rect2] = [Rect2(0, 520, 1920, 210), Rect2(806, 0, 266, 1248), Rect2(610, 370, 650, 500), Rect2(1296, 760, 624, 488), Rect2(1050, 950, 500, 160)]
+	var placed := 0
+	while placed < 170:
+		var p := Vector2(randf_range(40, size.x - 40), randf_range(60, size.y - 20))
+		if taken.any(func(r): return r.has_point(p)):
+			continue
+		placed += 1
+		_decor("bush" if placed % 6 == 0 else "flower%d" % (placed % 3), p.x, p.y)
+	for x in [760, 1110]:
+		for y in [500, 760, 1000, 260]:
+			_decor("lamp", x, y, Vector2(14, 10))
+			_glow(Vector2(x, y - 90), 110)
+	for x in [320, 380, 1530, 1610]:
+		_glow(Vector2(x, 420 if x != 1610 else 950), 80)
+	_decor("bench", 760, 620, Vector2(70, 18))
+	_decor("bench", 1130, 660, Vector2(70, 18))
+	for p in [[180, 500], [215, 510], [1680, 500], [1490, 1010], [520, 960]]:
+		_decor("barrel", p[0], p[1], Vector2(32, 18))
+	for i in 8:
+		_decor("fence", 80 + i * 48, 690, Vector2(48, 12))
+		_decor("fence", 1440 + i * 48, 690, Vector2(48, 12))
+	effects = Node2D.new()
+	effects.z_index = 6
+	add_child(effects)
+	_particles(Vector2(936, 500), Color("#cdeeff"), 40, 0.8, Vector2(0, 260), Vector2(4, 2), 110.0, 5.0)
+	_particles(Vector2(960, 300), Color(1.0, 0.72, 0.8, 0.85), 45, 9.0, Vector2(9, 6), Vector2(900, 400), 14.0, 5.0)
+	for i in 4:
+		var c := Sprite2D.new()
+		c.texture = _tex("cloud")
+		c.position = Vector2(i * 520, 200 + (i % 2) * 600)
+		c.z_index = 7
+		add_child(c)
+		clouds.append(c)
+	daylight = CanvasModulate.new()
+	add_child(daylight)
+
+func _night(on: bool) -> void:
+	var tw := create_tween()
+	tw.tween_property(daylight, "color", Color(0.5, 0.52, 0.8) if on else Color.WHITE, 1.0)
+	for g in glows:
+		g.visible = on
 
 # ---------- UI ----------
 func _style(bg: Color, border: Color, width := 5, radius := 14) -> StyleBoxFlat:
@@ -257,6 +417,7 @@ func _button(text: String, call: Callable, width := 340) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(width, 62)
+	b.pressed.connect(func(): _sfx("click"))
 	b.pressed.connect(call)
 	return b
 
@@ -303,7 +464,7 @@ func _overlay(background: Color) -> VBoxContainer:
 	_full(bg, screen)
 	var center := _full(CenterContainer.new(), screen)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 14)
+	v.add_theme_constant_override("separation", 10)
 	center.add_child(v)
 	return v
 
@@ -313,6 +474,7 @@ func _show_title() -> void:
 	_clear_screen()
 	hud.visible = false
 	stick.enabled = false
+	_music("title")
 	screen = _full(Control.new(), root)
 	var art := TextureRect.new()
 	art.texture = load("res://assets/icon/cover.jpg")
@@ -343,6 +505,8 @@ func _show_settings() -> void:
 	v.add_child(_button("%s: %s" % [tr2("language"), tr2("lang_name")], func(): lang = 1 - lang; _changed(), 460))
 	v.add_child(_button("%s: %s" % [tr2("quality"), tr2("high" if high else "low")], func(): high = not high; _changed(), 460))
 	v.add_child(_button("%s: %d" % [tr2("fps"), fps], func(): fps = {30: 60, 60: 90, 90: 120, 120: 30}.get(fps, 90); _changed(), 460))
+	v.add_child(_button("%s: %s" % [tr2("music"), tr2("on" if music_on else "off")], func(): music_on = not music_on; _changed(); _music("title"), 460))
+	v.add_child(_button("%s: %s" % [tr2("sound"), tr2("on" if sound_on else "off")], func(): sound_on = not sound_on; _changed(), 460))
 	v.add_child(_button(tr2("back"), func(): _show_title(), 460))
 
 func _changed() -> void:
@@ -393,6 +557,8 @@ func _play(fresh: bool) -> void:
 	_clear_screen()
 	hud.visible = true
 	stick.enabled = true
+	_music("town")
+	daylight.color = Color.WHITE
 	if fresh:
 		step = 0
 		loops = 0
@@ -411,6 +577,7 @@ func _refresh() -> void:
 # ---------- dialogue ----------
 func _say(scene: String, then := Callable()) -> void:
 	lines = D.SCENES[scene]
+	scene_name = scene
 	line_index = 0
 	after = then
 	stick.enabled = false
@@ -465,6 +632,21 @@ func _show_line() -> void:
 	var side := VBoxContainer.new()
 	side.custom_minimum_size = Vector2(250, 0)
 	var tex := _portrait(line[0])
+	if line[0] == "subaru":
+		var mood: String = D.MOODS.get(scene_name, {}).get(line_index, "neutral")
+		tex = load("res://assets/subaru/face_%s.png" % mood)
+	if scene_name == "death":
+		_pose("fall")
+		_sfx("death")
+	elif scene_name == "save":
+		if line_index == 0:
+			_pose("point")
+		elif line_index == 2:
+			_sfx("sword")
+	elif scene_name == "deal" and line_index == 3:
+		_sfx("door")
+		_night(true)
+		_music("danger")
 	var pic := TextureRect.new()
 	pic.texture = tex
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -526,6 +708,9 @@ func _ask(key: String, calls: Array, extra := "") -> void:
 # ---------- story ----------
 func _advance_story(to: int) -> void:
 	step = to
+	_sfx("success")
+	_music("town")
+	_night(false)
 	_store()
 	_refresh()
 
@@ -533,6 +718,8 @@ func _interact() -> void:
 	var spot := _near()
 	if spot.is_empty() or not lines.is_empty() or is_instance_valid(screen) or is_instance_valid(box):
 		return
+	_sfx("door" if spot.id == "loot" else "talk")
+	_pose("idle")
 	match spot.id:
 		"emilia":
 			if step == 0:
@@ -598,26 +785,48 @@ func _physics_process(delta: float) -> void:
 		dir = Input.get_vector("left", "right", "up", "down")
 		if stick.vector != Vector2.ZERO:
 			dir = stick.vector
-	player.velocity = dir * SPEED
+	# A light push walks, a full push runs.
+	var running := dir.length() > 0.75
+	var speed := RUN if running else WALK
+	player.velocity = dir.normalized() * speed if dir != Vector2.ZERO else Vector2.ZERO
 	player.move_and_slide()
 	if dir != Vector2.ZERO:
 		walk_time += delta
-		if absf(dir.x) > 0.2:
+		step_clock += delta
+		if step_clock > (0.27 if running else 0.4):
+			step_clock = 0.0
+			_sfx("step")
+		facing_up = dir.y < -0.75
+		var sideways := absf(dir.x) > 0.35
+		if facing_up:
+			_pose("back")
+		elif sideways and not running:
+			_pose("walk")
+		elif running:
+			_pose("run")
+		else:
+			_pose("front")
+		if sideways:
 			player_sprite.flip_h = dir.x < 0
-	if player_sprite.hframes > 1:
-		# Real walk sheet: rows are down, left, right, up.
-		var row := player_sprite.frame_coords.y
-		if dir != Vector2.ZERO:
-			row = (1 if dir.x < 0 else 2) if absf(dir.x) > absf(dir.y) else (0 if dir.y > 0 else 3)
-		player_sprite.flip_h = false
-		player_sprite.frame_coords = Vector2i(int(walk_time * 8.0) % 4 if dir != Vector2.ZERO else 0, row)
-	elif dir != Vector2.ZERO:
-		player_sprite.position.y = -absf(sin(walk_time * 11.0)) * 7.0
-		player_sprite.rotation = sin(walk_time * 11.0) * 0.05
+		var frames := player_sprite.hframes
+		player_sprite.frame = int(walk_time * (13.0 if running else 9.0)) % frames
+		player_sprite.position.y = -absf(sin(walk_time * 10.0)) * 6.0 if frames == 1 else 0.0
 	else:
 		player_sprite.position.y = 0
-		player_sprite.rotation = 0
+		if anim not in ["fall", "point"] or (lines.is_empty() and hud.visible):
+			_pose("back" if facing_up else "idle")
+		if anim == "idle":
+			player_sprite.frame = int(idle_time * 2.5) % player_sprite.hframes
 	_animate_npcs(delta)
+
+func _pose(name: String) -> void:
+	if anim == name:
+		return
+	anim = name
+	player_sprite.frame = 0
+	var tex: Texture2D = load("res://assets/subaru/%s.png" % name)
+	player_sprite.hframes = tex.get_width() / 128
+	player_sprite.texture = tex
 
 func _animate_npcs(delta: float) -> void:
 	idle_time += delta
@@ -633,8 +842,15 @@ func _process(delta: float) -> void:
 	if not lines.is_empty() and is_instance_valid(line_label) and line_label.visible_characters >= 0:
 		typing += delta * 45.0
 		line_label.visible_characters = int(typing)
+		if int(typing) / 3 != last_blip:
+			last_blip = int(typing) / 3
+			_sfx("blip")
 		if typing >= line_label.get_total_character_count():
 			line_label.visible_characters = -1
+	effects.visible = high
+	for c in clouds:
+		c.visible = high
+		c.position.x = wrapf(c.position.x + delta * 14.0, -200.0, MAP.x * T + 200.0)
 	var spot := _near()
 	action.visible = hud.visible and not spot.is_empty()
 	if action.visible:
