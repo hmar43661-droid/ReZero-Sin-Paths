@@ -11,6 +11,8 @@ const UI := {
 	"sin_title": ["Choose your Sin Path", "اختر مسار الخطيئة"],
 	"locked": ["Coming soon", "قريباً"], "loop": ["Loop", "الدورة"],
 	"music": ["Music", "الموسيقى"], "sound": ["Sounds", "المؤثرات"], "on": ["On", "شغالة"], "off": ["Off", "مطفية"],
+	"bag": ["Backpack", "الحقيبة"], "chest": ["Storage chest", "صندوق المخزن"], "use": ["Use", "استعمل"], "open": ["Open", "افتح"],
+	"pick": ["Tap an item to see it.", "اضغط على غرض حتى تشوفه."], "day": ["Day", "يوم"],
 	"talk": ["Talk", "تحدث"], "enter": ["Enter", "ادخل"],
 }
 const SINS := [["Pride", "الكبرياء"], ["Wrath", "الغضب"], ["Greed", "الجشع"], ["Sloth", "الكسل"], ["Lust", "الشهوة"], ["Gluttony", "الشراهة"], ["Envy", "الحسد"]]
@@ -83,14 +85,17 @@ const SCENES := {
 		["stranger", "What a lovely reunion. I'll be taking that insignia... and your lives.", "شكد لمّة حلوة. آخذ الشارة... وأرواحكم."],
 	],
 	"grab": [["felt", "Grabbing? In my own hideout? Get out, and come back with a real offer.", "تخطف؟ وبمكاني؟ اطلع وارجع بعرض عدل."]],
+	"shout": [["subaru", "REINHARD! You said to shout, so I'm SHOUTING!", "راينهارد! كلت صيح، وهياني دا أصيح!"]],
 	"save": [
-		["subaru", "REINHARD! You said to shout, so I'm SHOUTING!", "راينهارد! كلت صيح، وهياني دا أصيح!"],
-		["reinhard", "And I heard you. Step back, all of you.", "وسمعتك. ارجعوا ليورا."],
-		["", "One swing of the knight's sword, and the night turns white. Elsa is gone.", "ضربة وحدة من سيف الفارس والليل يصير أبيض. إلسا اختفت."],
+		["reinhard", "It's over. She fled. Is anyone hurt?", "خلصت. هربت. أحد تأذى؟"],
+		["felt", "What kind of monster are you, knight...", "إنت أي نوع من الوحوش يا فارس..."],
+		["rom", "My poor roof. Still... we're alive.", "سكف بيتي راح. بس... إحنا عايشين."],
+		["subaru", "I've got the insignia. Time to give it back.", "الشارة عندي. وقت أرجعها."],
 	],
-	"death": [
-		["", "A flash of steel. The floor rushes up... and everything goes dark.", "لمعة حديد. الأرض تقترب... وكلشي يظلم."],
-	],
+	"death": [["", "Behind you, something moves. Too fast to see...", "وراك شي يتحرك. أسرع من إنك تشوفه..."]],
+	"buy": [["vendor", "Two coins, one appa. Here you go!", "عملتين بتفاحة. تفضل!"]],
+	"nophone": [["subaru", "My phone... I must have left it in the storage chest.", "موبايلي... أكيد خليته بصندوق المخزن."]],
+	"noinsignia": [["subaru", "I left the insignia in the storage chest. Better get it.", "خليت الشارة بصندوق المخزن. خل أجيبها."]],
 	"end": [
 		["satella", "You really found it. Why would you go so far for a stranger?", "صدك لكيتها. ليش تتعب هالكد لوحدة ما تعرفها؟"],
 		["subaru", "You can pay me back with one thing: your real name.", "ردي الدين بشغلة وحدة: اسمج الحقيقي."],
@@ -102,9 +107,18 @@ const SCENES := {
 }
 # Subaru's face for particular lines: scene -> line number -> mood
 const MOODS := {
-	"intro": {1: "shocked", 2: "worried"}, "again": {1: "worried"}, "meet": {1: "happy", 4: "confused"},
-	"deal": {0: "happy"}, "save": {0: "shocked"}, "end": {1: "happy"},
+	"intro": {1: "shocked", 2: "worried"}, "again": {1: "worried"}, "shout": {0: "shocked"},
+	"meet": {0: "worried", 1: "happy", 2: "embarrassed", 4: "confused"},
+	"loot": {0: "surprised", 1: "angry"}, "deal": {0: "happy", 1: "shocked", 2: "happy"},
+	"grab": {0: "angry"}, "save": {1: "shocked", 2: "sad", 3: "happy"},
+	"end": {0: "surprised", 1: "happy", 2: "happy"}, "after": {0: "happy"}, "noinsignia": {0: "worried"}, "nophone": {0: "confused"},
 }
+# Text of the opening cinematic
+const OPENING := [
+	["Late night. Just a quick trip to the convenience store...", "آخر الليل. بس طلعة سريعة للماركت..."],
+	["...why is the air suddenly so warm?", "...ليش الجو صار دافي فجأة؟"],
+	["ARC 1  ·  THE CAPITAL", "الآرك ١  ·  العاصمة"],
+]
 const CHOICES := {
 	"trade": [["Offer your phone", "اعرض موبايلك"], ["Snatch the insignia", "اخطف الشارة"]],
 	"fight": [["Fight her with a club", "قاتلها بالعصا"], ["Hide behind the counter", "اختل ورا الميز"], ["Shout for Reinhard", "صيح على راينهارد"]],
