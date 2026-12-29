@@ -69,6 +69,10 @@ func _room(area: String, floor_tex: String) -> void:
 	s._rect(floor_tex, r, -19)
 	s._rect("mwall", Rect2(r.position, Vector2(r.size.x, 192)), -18)
 	_edges(r, 210)
+	var o := r.position
+	s.shade_edge(Rect2(o.x, o.y + 192, r.size.x, 56))
+	s.shade_edge(Rect2(o.x, o.y + 192, 48, r.size.y - 192), "left")
+	s.shade_edge(Rect2(o.x + r.size.x - 48, o.y + 192, 48, r.size.y - 192), "right")
 	for target in DOORS[area]:
 		var at: Vector2 = DOORS[area][target][0]
 		if at.y < 300:
@@ -125,9 +129,53 @@ func build() -> void:
 	for x in [280, 576, 870]:
 		_light("library", x, 300, 150, 0.4)
 	_light("library", 576, 490, 190, 0.35)
+	_decorate()
 	_garden()
 	_village()
 	_forest()
+
+# Plants, lamps, pictures and window light. Nothing here blocks the way.
+func _decorate() -> void:
+	for w in [["bedroom", 470], ["bedroom", 760], ["hall", 420], ["hall", 880], ["hall", 1400], ["hall", 1650], ["dining", 200], ["dining", 960]]:
+		s.shaft(_o(w[0]) + Vector2(w[1], 170), 74, 330)
+	# bedroom
+	_flat("bedroom", "rug_round", Rect2(170, 440, 240, 132), -16)
+	_prop("bedroom", "nightstand", 200, 300)
+	_prop("bedroom", "plant", 1090, 290)
+	_prop("bedroom", "vase", 1090, 640)
+	_prop("bedroom", "painting2", 610, 130)
+	_prop("bedroom", "sconce", 200, 150)
+	_light("bedroom", 200, 130, 90, 0.4)
+	# corridor
+	for x in [330, 535, 775, 1290, 1520, 1780]:
+		_prop("hall", "plant" if x % 2 == 0 else "vase", x, 244)
+	for x in [1010, 1270, 1800]:
+		_prop("hall", "armor", x, 232)
+	for x in [130, 310, 750, 1060, 1500]:
+		_prop("hall", "sconce", x, 140)
+		_light("hall", x, 112, 75, 0.45)
+	_prop("hall", "painting2", 1010, 130)
+	_prop("hall", "painting2", 1270, 130)
+	# dining room
+	_prop("dining", "fireplace", 810, 240, Vector2(130, 30))
+	_light("dining", 810, 220, 140, 0.55)
+	_prop("dining", "plant", 70, 260)
+	_prop("dining", "plant", 1085, 260)
+	_prop("dining", "armor", 280, 234)
+	_prop("dining", "painting2", 710, 130)
+	_prop("dining", "vase", 90, 480)
+	_prop("dining", "vase", 1062, 480)
+	# library
+	_flat("library", "rug_round", Rect2(60, 530, 220, 121), -16)
+	for x in [480, 672]:
+		_prop("library", "sconce", x, 140)
+		_light("library", x, 112, 100, 0.45)
+	_prop("library", "plant", 690, 250)
+	_prop("library", "vase", 465, 250)
+	for a in ["hall", "dining", "library", "bedroom"]:
+		var r: Rect2 = AREAS[a]
+		s.particles(r.get_center() + Vector2(0, 40), Color(1.0, 0.95, 0.75, 0.35) if a != "library" else Color(0.78, 0.65, 1.0, 0.5),
+			22, 7.0, Vector2(2, 3), Vector2(r.size.x / 2.0 - 60, 180), 8.0, 3.5)
 
 func _garden() -> void:
 	var r: Rect2 = AREAS["garden"]
@@ -145,6 +193,20 @@ func _garden() -> void:
 	_prop("garden", "gazebo", 380, 1180, Vector2(160, 30))
 	_prop("garden", "fountain", 1400, 720, Vector2(130, 60))
 	_prop("garden", "gate", 1840, 770)
+	_prop("garden", "stall_cloth", 660, 772, Vector2(150, 40))
+	for y in [900, 1060, 1210]:
+		for x in [840, 1080]:
+			_prop("garden", "lamp", x, y, Vector2(14, 10))
+			_light("garden", x, y - 90, 90, 0.4)
+	for x in [760, 1160]:
+		_prop("garden", "bench", x, 1000, Vector2(70, 18))
+	for p in [[800, 480], [1120, 480], [700, 480], [1220, 480]]:
+		_prop("garden", "vase", p[0], p[1])
+	for p in [[320, 800], [420, 800], [320, 1000], [420, 1000], [1320, 1020], [1480, 1020], [1570, 1020]]:
+		_prop("garden", "bush", p[0], p[1])
+	if g.high:
+		s.particles(_o("garden") + Vector2(960, 900), Color(1.0, 0.75, 0.85, 0.85), 40, 8.0, Vector2(10, 7), Vector2(900, 320), 14.0, 5.0)
+		s.particles(_o("garden") + Vector2(1400, 650), Color("#cdeeff"), 30, 0.8, Vector2(0, 260), Vector2(4, 2), 110.0, 5.0)
 	for p in [[80, 1200], [760, 1210], [1180, 1200], [1860, 1220], [1860, 520], [60, 520]]:
 		_prop("garden", "tree", p[0], p[1], Vector2(30, 20))
 	for i in 60:
@@ -162,6 +224,15 @@ func _village() -> void:
 		_prop("village", p[0], p[1], p[2], Vector2(210, 90))
 		_light("village", p[1] - 60, p[2] - 60, 70, 0.4)
 	_prop("village", "well", 1056, 640, Vector2(70, 40))
+	for p in [[470, 640], [960, 800], [1500, 640], [1900, 800]]:
+		_prop("village", "lamp", p[0], p[1], Vector2(14, 10))
+		_light("village", p[0], p[1] - 90, 100, 0.4)
+	for p in [[440, 530], [800, 470], [1310, 480], [480, 1090], [1530, 1140], [1940, 1070]]:
+		_prop("village", "barrel", p[0], p[1], Vector2(32, 18))
+	for p in [[220, 530], [1680, 550], [900, 1185]]:
+		_prop("village", "crate", p[0], p[1], Vector2(44, 30))
+	for p in [[1010, 860], [1180, 860]]:
+		_prop("village", "bench", p[0], p[1], Vector2(70, 18))
 	for p in [[520, 560], [1620, 600], [560, 1020], [1650, 1000]]:
 		_prop("village", "hay", p[0], p[1], Vector2(80, 40))
 	for p in [[960, 1000], [1200, 420]]:

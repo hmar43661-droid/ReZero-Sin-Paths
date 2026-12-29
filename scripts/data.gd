@@ -2,8 +2,10 @@ extends RefCounted
 # All on-screen text: [English, Arabic]
 
 const UI := {
-	"arc2_btn": ["Arc 2: The Mansion", "الآرك ٢: القصر"],
-	"arc2_title": ["ARC 2  ·  THE TURBULENT WEEK", "الآرك ٢  ·  الأسبوع المضطرب"],
+	"quests": ["Tasks", "المهام"], "quest_done": ["Task complete", "خلصت المهمة"], "done": ["Done", "مكتملة"],
+	"shop": ["Shop", "الدكان"], "owned": ["Owned", "عندك"], "no_coins": ["Not enough coins.", "العملات ما تكفي."], "bought": ["Bought!", "اشتريت!"],
+	"hunt": ["Hunt", "اصطاد"],
+		"arc2_title": ["ARC 2  ·  THE TURBULENT WEEK", "الآرك ٢  ·  الأسبوع المضطرب"],
 	"arc2_done": ["ARC 2 COMPLETE  ·  THE VILLAGE IS SAFE", "خلص الآرك الثاني  ·  القرية بأمان"],
 	"hit": ["Strike", "اضرب"], "clean": ["Clean", "نظف"], "sleep": ["Sleep", "نام"],
 	"a_capital": ["Capital", "العاصمة"], "a_loot": ["Loot House", "بيت المسروقات"], "a_bedroom": ["Guest room", "غرفة الضيوف"], "a_hall": ["Great hall", "الصالة"], "a_dining": ["Dining room", "غرفة الأكل"],
@@ -674,4 +676,11 @@ const PAST := [
 	["One night the village was attacked and set on fire.", "وبليلة انهجمت القرية وانحرقت."],
 	["Ram's horn was cut off before her sister's eyes. For an instant Rem felt relief... and never forgave herself.", "انكص قرن رام كدام عيون أختها. وبلحظة ريم حست براحة... وما سامحت نفسها أبد."],
 	["Since then Rem has tried to be everything Ram could have been.", "ومن ذاك اليوم تحاول ريم تصير كلشي جان ممكن رام تصيره."],
+]
+
+# Narration of the ride between the arcs
+const JOURNEY := [
+	["The capital falls away behind you. A carriage carries you through the night.", "العاصمة تبتعد وراك. عربة تاخذك بظلمة الليل."],
+	["Emilia does not leave your side, and your wound slowly closes.", "إميليا ما تفارقك، وجرحك يلتئم شوية شوية."],
+	["At the end of the road waits the mansion of Roswaal L. Mathers.", "بآخر الطريق ينتظر قصر روزوال إل ماذرز."],
 ]

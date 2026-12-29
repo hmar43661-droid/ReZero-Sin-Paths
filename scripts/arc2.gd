@@ -11,6 +11,7 @@ var dirt := {}
 var cleaned := 0
 var petra_done := false
 var kids_met: Array = []
+var shown: Array = []
 
 func _init(game: Node2D) -> void:
 	g = game
@@ -59,9 +60,9 @@ func populate() -> void:
 		add("girl", "villager_girl", "village", 1240, 860)
 		add("man", "villager_man", "village", 560, 660)
 		add("woman", "villager_woman", "village", 1620, 780)
-	if a == "hall" and step in [12, 17]:
+	if a == "hall" and step in [12, 17, 25]:
 		var places := [Vector2(330, 520), Vector2(760, 580), Vector2(1020, 330), Vector2(1300, 540), Vector2(1640, 400), Vector2(1760, 570)]
-		for i in (6 if step == 12 else 3):
+		for i in (3 if step == 17 else 6):
 			if i < cleaned:
 				continue
 			var s := Sprite2D.new()
@@ -85,6 +86,10 @@ func spots() -> Array:
 			list.append({"id": id, "pos": cast[id].position, "label": "talk"})
 	if a == "bedroom":
 		list.append({"id": "bed", "pos": origin + Vector2(330, 450), "label": "sleep"})
+	if a == "garden":
+		list.append({"id": "shop", "pos": origin + Vector2(660, 800), "label": "shop"})
+	if a == "forest" and g.step == 25:
+		list.append({"id": "hunt", "pos": origin + Vector2(640, 700), "label": "hunt"})
 	return list
 
 # The area and point the current objective is in.
@@ -134,6 +139,10 @@ func travel(to: String, pos: Vector2) -> void:
 # Scenes that start by themselves when Subaru walks in.
 func enter() -> void:
 	var a: String = g.area
+	var sight := {13: "garden", 19: "village", 21: "forest"}
+	if sight.get(g.step, "") == a and not a in shown:
+		shown.append(a)
+		await c.establish(a)
 	match g.step:
 		10:
 			if a == "dining": breakfast()
@@ -153,7 +162,15 @@ func enter() -> void:
 			if a == "forest": last_hunt()
 
 func interact(spot: Dictionary) -> void:
+	if spot.id in ["rem", "ram", "beatrice", "roswaal", "emilia"]:
+		g.quests.event("greet", spot.id)
+	if spot.id in ["petra", "boy", "girl", "man", "woman"]:
+		g.quests.event("village", spot.id)
 	match spot.id:
+		"shop":
+			g._show_shop()
+		"hunt":
+			hunt()
 		"door":
 			var to: String = spot.to
 			if (to == "village" and g.step < 19) or (to == "forest" and not g.step in [21, 23, 25]):
@@ -189,7 +206,8 @@ func interact(spot: Dictionary) -> void:
 		"man":
 			g._say("villager_man")
 		"woman":
-			g._say("villager_woman")
+			await g.talk("villager_woman")
+			g._show_shop()
 		"rem":
 			g._say("rem_idle")
 		"ram":
@@ -222,8 +240,11 @@ func clean(n: int) -> void:
 	dirt[n].queue_free()
 	dirt.erase(n)
 	cleaned += 1
+	g.quests.event("clean")
+	if g.step == 25 and dirt.is_empty():
+		cleaned = 0   # it gets dirty again for the next visit
 	g._cutscene(false)
-	if cleaned == 2:
+	if cleaned == 2 and g.step < 25:
 		await g.talk("chores_half")
 	if g.step == 12 and dirt.is_empty():
 		await g.talk("chores_done")
@@ -269,7 +290,11 @@ func start() -> void:
 	cleaned = 0
 	petra_done = false
 	kids_met.clear()
+	shown.clear()
+	g.quests.event("arc1")
 	g.step = 9
+	g._store()
+	await c.journey()
 	await c.title_card(g.tr2("arc2_title"))
 	g.go("bedroom", at("bedroom", 330, 480))
 	g.pose(g.hero, "fall")
@@ -430,6 +455,15 @@ func lift_curse() -> void:
 	g._advance_story(21)
 
 # ---------- the forest ----------
+# After Arc 2 the woods still hold a few strays: fight them for the hunting reward.
+func hunt() -> void:
+	g._cutscene(true)
+	await _fight(6, null, "retry_hunt")
+	g._night(false)
+	g._music("emotional")
+	g.pose(g.hero, "idle")
+	g._cutscene(false)
+
 func _fight(total: int, helper: Node2D, retry_scene: String) -> void:
 	while true:
 		g._night(true)
@@ -487,10 +521,7 @@ func rem_rage(rem: Node2D) -> void:
 	_oni(rem, true)
 	var beasts: Array = []
 	for i in 6:
-		var b := Sprite2D.new()
-		b.texture = g._tex("beast")
-		b.hframes = 4
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var b: Sprite2D = g.combat.beast_sprite(["wolf", "boar", "demon"][i % 3])
 		b.position = g.player.position + Vector2.from_angle(TAU * i / 6.0) * 330.0 + Vector2(0, -30)
 		b.flip_h = cos(TAU * i / 6.0) > 0
 		b.z_index = 12
@@ -599,7 +630,7 @@ func past() -> void:
 		if i == 3:
 			g._sfx("door")
 			sisters[0].modulate = Color(0.6, 0.45, 0.45)
-		label.text = g.D.PAST[i][g.lang]
+		label.text = g.loc(g.D.PAST[i])
 		label.modulate.a = 0.0
 		var tw := g.create_tween()
 		tw.tween_property(label, "modulate:a", 1.0, 0.6)
@@ -654,10 +685,7 @@ func last_hunt() -> void:
 	# more beasts gather; the lord of the mansion ends it
 	var beasts: Array = []
 	for i in 12:
-		var b := Sprite2D.new()
-		b.texture = g._tex("beast")
-		b.hframes = 4
-		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var b: Sprite2D = g.combat.beast_sprite(["wolf", "boar", "demon"][i % 3])
 		b.position = g.player.position + Vector2.from_angle(TAU * i / 12.0) * Vector2(360, 220)
 		b.flip_h = cos(TAU * i / 12.0) > 0
 		b.z_index = 12
@@ -696,5 +724,6 @@ func epilogue() -> void:
 	await c.walk(emilia, at("bedroom", 240, 500), 200.0)
 	await g.talk("emilia_morning")
 	await c.title_card(g.tr2("arc2_done"))
+	g.quests.event("arc2")
 	g._cutscene(false)
 	g._advance_story(25)

@@ -376,7 +376,7 @@ func first_visit() -> void:
 
 func _bargain() -> bool:
 	while true:
-		var pick: int = await g.ask("trade", "“%s”" % g.D.SIN_LINES[g.sin_index][g.lang])
+		var pick: int = await g.ask("trade", "“%s”" % g.loc(g.D.SIN_LINES[g.sin_index]))
 		if pick == 1:
 			await g.talk("grab")
 			continue
@@ -664,6 +664,119 @@ func beam(from: Vector2, to: Vector2) -> void:
 	shake(36.0, 0.9)
 	burst(to, Color("#fff3b0"), 60, 520.0, 9.0)
 
+# ---------- between the arcs ----------
+func _layer_sprite(tex: String, at: Vector2, parent: Node, size := 1.0) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = g._tex(tex)
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.position = at
+	s.scale = Vector2(size, size)
+	parent.add_child(s)
+	return s
+
+# A night ride from the capital to the Mathers mansion.
+func journey() -> void:
+	g._cutscene(true)
+	g._music("emotional")
+	var layer := Control.new()
+	g._full(layer, g.root)
+	layer.clip_contents = true
+	var size: Vector2 = layer.get_viewport_rect().size
+	var sky := Polygon2D.new()
+	sky.polygon = PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
+	sky.vertex_colors = PackedColorArray([Color("#0b0d2a"), Color("#0b0d2a"), Color("#4a3a78"), Color("#4a3a78")])
+	layer.add_child(sky)
+	for i in 120:
+		var star := ColorRect.new()
+		star.size = Vector2.ONE * (3 if i % 9 else 6)
+		star.position = Vector2(randf() * size.x, randf() * size.y * 0.55)
+		star.color = Color(1, 1, 0.88, randf_range(0.25, 1.0))
+		layer.add_child(star)
+	var moon := Polygon2D.new()
+	var round := PackedVector2Array()
+	for i in 28:
+		round.append(Vector2.from_angle(TAU * i / 28.0) * 46.0)
+	moon.polygon = round
+	moon.color = Color("#fdf3cf")
+	moon.position = Vector2(size.x * 0.8, size.y * 0.18)
+	layer.add_child(moon)
+	var hills: Array = []
+	for k in 2:
+		var hill := Polygon2D.new()
+		var pts := PackedVector2Array([Vector2(-10, size.y)])
+		for i in 41:
+			var x := i * size.x * 2.0 / 40.0
+			pts.append(Vector2(x, size.y * (0.56 + k * 0.1) + sin(i * 0.9 + k * 2.0) * 34.0))
+		pts.append(Vector2(size.x * 2.0, size.y))
+		hill.polygon = pts
+		hill.color = Color("#241f4a") if k == 0 else Color("#17142f")
+		layer.add_child(hill)
+		hills.append(hill)
+	var road := ColorRect.new()
+	road.color = Color("#3b2f45")
+	road.position = Vector2(0, size.y * 0.74)
+	road.size = Vector2(size.x, size.y * 0.3)
+	layer.add_child(road)
+	var trees: Array = []
+	for i in 9:
+		trees.append(_layer_sprite("pine", Vector2(i * size.x / 8.0, size.y * 0.66), layer, 1.6))
+		trees.back().modulate = Color(0.45, 0.4, 0.7)
+	var house := _layer_sprite("facade", Vector2(size.x * 1.6, size.y * 0.5), layer, 0.62)
+	house.modulate = Color(0.62, 0.6, 0.9)
+	var coach := _layer_sprite("carriage", Vector2(-220, size.y * 0.74), layer, 1.5)
+	var text: Label = g._label("", 28, Color.WHITE)
+	text.add_theme_color_override("font_outline_color", Color("#1a1030"))
+	text.add_theme_constant_override("outline_size", 10)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	layer.add_child(text)
+	text.position = Vector2(size.x * 0.1, size.y * 0.83)
+	text.size = Vector2(size.x * 0.8, 100)
+	var t := 0.0
+	var line := -1
+	while t < 12.0:
+		var step: float = 0.033
+		t += step
+		if int(t / 4.0) != line and int(t / 4.0) < g.D.JOURNEY.size():
+			line = int(t / 4.0)
+			text.text = g.loc(g.D.JOURNEY[line])
+			text.modulate.a = 0.0
+			g.create_tween().tween_property(text, "modulate:a", 1.0, 0.7)
+			g._sfx("page")
+		coach.position.x = lerpf(-220.0, size.x * 0.42, minf(1.0, t / 5.0))
+		coach.position.y = size.y * 0.74 + absf(sin(t * 11.0)) * -4.0
+		for i in trees.size():
+			trees[i].position.x = fposmod(trees[i].position.x - step * 190.0, size.x * 1.125)
+		hills[0].position.x = -fposmod(t * 14.0, size.x * 0.5)
+		hills[1].position.x = -fposmod(t * 34.0, size.x * 0.5)
+		if t > 7.0:
+			house.position.x = lerpf(size.x * 1.6, size.x * 0.72, minf(1.0, (t - 7.0) / 3.5))
+		await wait(step)
+	flash(Color.BLACK, 1.0)
+	await wait(0.4)
+	layer.queue_free()
+
+# The camera looks over a new place before handing it to the player.
+func establish(area: String) -> void:
+	g._cutscene(true)
+	var r: Rect2 = g.World2.AREAS[area]
+	g.camera.position_smoothing_enabled = false
+	g.camera.zoom = Vector2(1.1, 1.1)
+	g.camera.position = r.position + r.size * Vector2(0.8, 0.45) - g.player.position
+	var card: Label = g._label(g.tr2("a_" + area), 54, Color.WHITE)
+	card.add_theme_color_override("font_outline_color", Color("#3b1d52"))
+	card.add_theme_constant_override("outline_size", 16)
+	g.root.add_child(card)
+	card.position = Vector2(0, 96)
+	card.size = Vector2(card.get_viewport_rect().size.x, 80)
+	g._sfx("success")
+	var tw := g.create_tween()
+	tw.tween_property(g.camera, "position", Vector2(0, -40), 2.6).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(g.camera, "zoom", Vector2(1.4, 1.4), 2.6).set_trans(Tween.TRANS_SINE)
+	await tw.finished
+	card.queue_free()
+	g.camera.position_smoothing_enabled = true
+	g._cutscene(false)
+
 # ---------- Return by Death ----------
 func _rbd() -> void:
 	g._music("")
@@ -741,7 +854,7 @@ func opening() -> void:
 	text.position = Vector2(0, size.y * 0.82)
 	text.size = Vector2(size.x, 60)
 	var lines: Array = g.D.OPENING
-	text.text = lines[0][g.lang]
+	text.text = g.loc(lines[0])
 	g._sfx("door")
 	var walk := g.create_tween()
 	walk.tween_property(hero, "position:x", size.x * 0.25, 3.6)
@@ -753,7 +866,7 @@ func opening() -> void:
 		t += 0.05
 	hero.texture = load("res://assets/sprites/subaru_front.png")
 	hero.hframes = 1
-	text.text = lines[1][g.lang]
+	text.text = g.loc(lines[1])
 	await wait(1.8)
 	g._sfx("sword")
 	flash(Color(1, 1, 1, 1), 1.6)
@@ -762,7 +875,7 @@ func opening() -> void:
 	var home: Vector2 = g.camera.position
 	g.camera.position_smoothing_enabled = false
 	g.camera.position = Vector2(1536, 600) - g.player.position
-	var card: Label = g._label(lines[2][g.lang], 54, Color.WHITE)
+	var card: Label = g._label(g.loc(lines[2]), 54, Color.WHITE)
 	card.add_theme_color_override("font_outline_color", Color("#3b1d52"))
 	card.add_theme_constant_override("outline_size", 16)
 	g.root.add_child(card)

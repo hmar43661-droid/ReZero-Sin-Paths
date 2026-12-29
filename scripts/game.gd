@@ -12,8 +12,13 @@ const MapView := preload("res://scripts/mapview.gd")
 const World2 := preload("res://scripts/world_arc2.gd")
 const Arc2 := preload("res://scripts/arc2.gd")
 const Combat := preload("res://scripts/combat.gd")
+const Quests := preload("res://scripts/quests.gd")
+const Shop := preload("res://scripts/shop.gd")
+const MenuFx := preload("res://scripts/menu_fx.gd")
+const L := preload("res://scripts/lang_data.gd")
+const LANGS := ["English", "العربية", "Русский", "日本語", "Español"]
 const DIRS := ["right", "dr", "front", "dl", "left", "ul", "back", "ur"]
-const STATIC := {"beatrice": ["res://assets/chars/beatrice.png", 104.0], "villager_boy": ["res://assets/world/villager_boy.png", 84.0],
+const STATIC := {"villager_boy": ["res://assets/world/villager_boy.png", 84.0],
 	"villager_girl": ["res://assets/world/villager_girl.png", 84.0], "villager_man": ["res://assets/world/villager_man.png", 106.0],
 	"villager_woman": ["res://assets/world/villager_woman.png", 104.0]}
 const T := 48
@@ -44,6 +49,8 @@ var hero: Node2D
 var player_sprite: Sprite2D
 var npcs := {}
 var ui: CanvasLayer
+var vignette: TextureRect
+var walk_dust := 0.0
 var root: Control
 var hud: Control
 var stick: Control
@@ -87,8 +94,12 @@ var message: Label
 var night := false
 var idle_time := 0.0
 var theme_res: Theme
+var quests: RefCounted
+var owned: Array = []
+var banner_label: Label
 
 func _ready() -> void:
+	quests = Quests.new(self)
 	_load()
 	_build_audio()
 	cinema = Cinema.new(self)
@@ -118,10 +129,12 @@ func _load() -> void:
 	inv.bag = c.get_value("g", "bag", inv.bag)
 	inv.chest = c.get_value("g", "chest", inv.chest)
 	coins_found = c.get_value("g", "coins", [])
+	owned = c.get_value("g", "owned", [])
+	quests.data = c.get_value("g", "quests", {})
 
 func _store() -> void:
 	var c := ConfigFile.new()
-	for pair in [["s", "music", music_on], ["s", "sound", sound_on], ["s", "lang", lang], ["s", "high", high], ["s", "fps", fps], ["g", "sin", sin_index], ["g", "step", step], ["g", "loops", loops], ["g", "bag", inv.bag], ["g", "chest", inv.chest], ["g", "coins", coins_found]]:
+	for pair in [["s", "music", music_on], ["s", "sound", sound_on], ["s", "lang", lang], ["s", "high", high], ["s", "fps", fps], ["g", "sin", sin_index], ["g", "step", step], ["g", "loops", loops], ["g", "bag", inv.bag], ["g", "chest", inv.chest], ["g", "coins", coins_found], ["g", "owned", owned], ["g", "quests", quests.data]]:
 		c.set_value(pair[0], pair[1], pair[2])
 	c.save(SAVE)
 
@@ -181,8 +194,13 @@ func _setup_input() -> void:
 			e.physical_keycode = k
 			InputMap.action_add_event(name, e)
 
+func loc(pair: Array) -> String:
+	if lang < 2:
+		return pair[lang]
+	return L.TR[pair[0]][lang - 2] if L.TR.has(pair[0]) else pair[0]
+
 func tr2(key: String) -> String:
-	return D.UI[key][lang]
+	return loc(D.UI[key])
 
 # ---------- world ----------
 func _tex(name: String) -> Texture2D:
@@ -367,17 +385,29 @@ func _style(bg: Color, border: Color, width := 5, radius := 14) -> StyleBoxFlat:
 
 func _make_theme() -> Theme:
 	var t := Theme.new()
-	t.default_font = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	var font: FontFile = load("res://assets/fonts/DejaVuSans-Bold.ttf")
+	font.fallbacks = [load("res://assets/fonts/NotoSansJP-subset.otf")]
+	t.default_font = font
 	t.default_font_size = 24
-	t.set_stylebox("normal", "Button", _style(Color("#f6d79a"), Color("#8a4f22")))
-	t.set_stylebox("hover", "Button", _style(Color("#ffe6b3"), Color("#8a4f22")))
-	t.set_stylebox("pressed", "Button", _style(Color("#e0b56b"), Color("#5e3416")))
+	t.set_stylebox("normal", "Button", _plate(Color("#f8dca2"), Color("#8a4f22"), 7))
+	t.set_stylebox("hover", "Button", _plate(Color("#ffeabf"), Color("#a5622b"), 7))
+	t.set_stylebox("pressed", "Button", _plate(Color("#e3b86c"), Color("#5e3416"), 3))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_stylebox("panel", "PanelContainer", _style(Color("#f9e4b7"), Color("#8a4f22"), 8, 18))
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		t.set_color(c, "Button", Color("#4a2410"))
 	t.set_color("font_color", "Label", Color("#4a2410"))
 	return t
+
+# A wooden plate with a thick lower edge and a soft shadow.
+func _plate(bg: Color, border: Color, lip: int) -> StyleBoxFlat:
+	var s := _style(bg, border, 4, 12)
+	s.border_width_bottom = lip
+	s.shadow_color = Color(0.05, 0.0, 0.1, 0.35)
+	s.shadow_size = 5
+	s.shadow_offset = Vector2(0, 4)
+	s.anti_aliasing = false
+	return s
 
 func _full(node: Control, parent: Node) -> Control:
 	parent.add_child(node)
@@ -392,17 +422,58 @@ func _label(text: String, size := 24, color := Color("#4a2410")) -> Label:
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return l
 
-func _button(text: String, call: Callable, width := 340) -> Button:
+func _button(text: String, call: Callable, width := 340, sound := "ui_item") -> Button:
 	var b := Button.new()
 	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
 	b.custom_minimum_size = Vector2(width, 62)
-	b.pressed.connect(func(): _sfx("click"))
+	b.pressed.connect(func():
+		if sound != "":
+			_sfx(sound))
+	b.button_down.connect(func(): _press(b, 0.94))
+	b.button_up.connect(func(): _press(b, 1.0))
 	b.pressed.connect(call)
 	return b
+
+func _press(b: Control, k: float) -> void:
+	if b.is_inside_tree():
+		b.pivot_offset = b.size / 2.0
+		create_tween().tween_property(b, "scale", Vector2(k, k), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+# A big message across the top of the screen.
+func banner(text: String) -> void:
+	banner_label.text = text
+	var panel: Control = banner_label.get_parent()
+	panel.reset_size()
+	panel.position = Vector2((root.size.x - panel.size.x) / 2.0, 140)
+	panel.visible = true
+	panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(panel, "modulate:a", 1.0, 0.25)
+	tw.tween_interval(2.4)
+	tw.tween_property(panel, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(func(): panel.visible = false)
 
 func _build_ui() -> void:
 	ui = CanvasLayer.new()
 	add_child(ui)
+	# soft darkening toward the screen edges
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.05, 0.0, 0.1, 0.0))
+	fade.set_color(1, Color(0.05, 0.0, 0.1, 0.42))
+	fade.add_point(0.55, Color(0.05, 0.0, 0.1, 0.0))
+	var disc := GradientTexture2D.new()
+	disc.gradient = fade
+	disc.width = 256
+	disc.height = 144
+	disc.fill = GradientTexture2D.FILL_RADIAL
+	disc.fill_from = Vector2(0.5, 0.5)
+	disc.fill_to = Vector2(1.05, 1.05)
+	vignette = TextureRect.new()
+	vignette.texture = disc
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_full(vignette, ui)
 	root = _full(Control.new(), ui)
 	root.theme = theme_res
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -416,8 +487,8 @@ func _build_ui() -> void:
 	goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	goal_panel.add_child(goal)
 	hud.add_child(goal_panel)
-	var menu := _button("≡", func(): _show_title(), 66)
-	var map_button := _button("", func(): _show_map(), 110)
+	var menu := _button("≡", func(): _show_title(), 66, "ui_menu")
+	var map_button := _button("", func(): _show_map(), 110, "ui_map")
 	map_button.name = "MapButton"
 	hud.add_child(map_button)
 	map_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
@@ -425,6 +496,14 @@ func _build_ui() -> void:
 	map_button.offset_right = -76
 	map_button.offset_top = 96
 	map_button.offset_bottom = 158
+	var quest_button := _button("", func(): _show_quests(), 110, "ui_quest")
+	quest_button.name = "QuestButton"
+	hud.add_child(quest_button)
+	quest_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	quest_button.offset_left = -214
+	quest_button.offset_right = -76
+	quest_button.offset_top = 170
+	quest_button.offset_bottom = 232
 	hud.add_child(menu)
 	menu.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 18)
 	var info := PanelContainer.new()
@@ -464,7 +543,7 @@ func _build_ui() -> void:
 	message.offset_right = 400
 	message.offset_top = -140
 	message.offset_bottom = -100
-	action = _button("", func(): _interact(), 170)
+	action = _button("", func(): _interact(), 170, "")
 	action.custom_minimum_size.y = 120
 	hud.add_child(action)
 	action.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -472,6 +551,13 @@ func _build_ui() -> void:
 	action.offset_top = -190
 	action.offset_right = -50
 	action.offset_bottom = -70
+	var note := PanelContainer.new()
+	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	note.z_index = 5
+	banner_label = _label("", 26)
+	note.add_child(banner_label)
+	note.visible = false
+	root.add_child(note)
 
 # ---------- bag ----------
 func _refresh_hotbar() -> void:
@@ -485,7 +571,7 @@ func _refresh_hotbar() -> void:
 			call = func(): _use(id)
 		hotbar.add_child(Inv.slot(stack, 70, call))
 	hotbar.add_child(Inv.slot(["bag", 1], 70, func():
-		_sfx("click")
+		_sfx("ui_bag")
 		_show_bag("")))
 
 func _toast(text: String) -> void:
@@ -497,12 +583,17 @@ func _toast(text: String) -> void:
 
 func _use(id: String) -> void:
 	var item: Dictionary = Inv.ITEMS[id]
-	if item.has("energy") and energy < 99.0 and Inv.take(inv.bag, id):
+	var heal: bool = id == "bandage" and combat.active and combat.hp < combat.max_hp()
+	if item.has("energy") and (energy < 99.0 or heal) and Inv.take(inv.bag, id):
 		energy = minf(100.0, energy + item.energy)
-		_sfx("success")
+		if heal:
+			combat.heal()
+		_sfx("eat")
 		_store()
 		_refresh_hotbar()
-	_toast("%s — %s" % [item.name[lang], item.info[lang]])
+	else:
+		_sfx("ui_item")
+	_toast("%s — %s" % [loc(item.name), loc(item.info)])
 
 func _grid(list: Array, columns: int, call: Callable) -> GridContainer:
 	var grid := GridContainer.new()
@@ -513,31 +604,59 @@ func _grid(list: Array, columns: int, call: Callable) -> GridContainer:
 		if not stack.is_empty():
 			var id: String = stack[0]
 			pick = func():
-				_sfx("click")
+				_sfx("ui_item")
 				call.call(id)
 		grid.add_child(Inv.slot(stack, 76 if columns > 4 else 68, pick))
 	return grid
 
+# A wooden window with a gold title plate, shared by the bag and the chest.
+func _window(v: VBoxContainer, title: String) -> VBoxContainer:
+	var frame := PanelContainer.new()
+	var wood := _plate(Color("#8a5232"), Color("#3b1d12"), 12)
+	wood.set_content_margin_all(18)
+	frame.add_theme_stylebox_override("panel", wood)
+	v.add_child(frame)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 10)
+	frame.add_child(inner)
+	var head := PanelContainer.new()
+	var gold := _plate(Color("#f2c14e"), Color("#6b3b14"), 7)
+	gold.set_content_margin_all(4)
+	head.add_theme_stylebox_override("panel", gold)
+	head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var text := _label(title, 30)
+	text.custom_minimum_size = Vector2(300, 0)
+	head.add_child(text)
+	inner.add_child(head)
+	return inner
+
 func _show_bag(selected: String) -> void:
 	var v := _overlay(Color(0.1, 0.06, 0.15, 0.82))
-	v.add_child(_label(tr2("bag"), 36, Color.WHITE))
-	v.add_child(_grid(inv.bag, 8, _show_bag))
+	var w := _window(v, "%s   ● %d" % [tr2("bag"), Inv.count(inv.bag, "coin")])
+	w.add_child(_grid(inv.bag, 8, _show_bag))
 	var has := selected != "" and Inv.count(inv.bag, selected) > 0
 	var panel := PanelContainer.new()
+	var info := HBoxContainer.new()
+	info.add_theme_constant_override("separation", 14)
+	panel.add_child(info)
 	var l := _label(tr2("pick"), 22)
 	if has:
-		l.text = "%s\n%s" % [Inv.ITEMS[selected].name[lang], Inv.ITEMS[selected].info[lang]]
-	l.custom_minimum_size = Vector2(620, 70)
-	panel.add_child(l)
-	v.add_child(panel)
+		info.add_child(Inv.slot([selected, 1], 84))
+		l.text = "%s\n%s" % [loc(Inv.ITEMS[selected].name), loc(Inv.ITEMS[selected].info)]
+	l.custom_minimum_size = Vector2(520, 70)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	info.add_child(l)
+	w.add_child(panel)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	if has and Inv.ITEMS[selected].has("energy"):
 		row.add_child(_button(tr2("use"), func():
 			_use(selected)
-			_show_bag(selected), 200))
-	row.add_child(_button(tr2("back"), func(): _close_bag(), 200))
-	v.add_child(row)
+			_show_bag(selected), 200, "eat"))
+	row.add_child(_button(tr2("back"), func(): _close_bag(), 200, "ui_close"))
+	w.add_child(row)
 
 func _move(from: Array, to: Array, id: String) -> void:
 	var n := Inv.count(from, id)
@@ -552,19 +671,19 @@ func _show_chest() -> void:
 	row.add_theme_constant_override("separation", 50)
 	for side in [["bag", inv.bag, inv.chest], ["chest", inv.chest, inv.bag]]:
 		var col := VBoxContainer.new()
-		col.add_child(_label(tr2(side[0]), 30, Color.WHITE))
+		var inside := _window(col, tr2(side[0]))
 		var from: Array = side[1]
 		var to: Array = side[2]
-		col.add_child(_grid(from, 4, func(id: String): _move(from, to, id)))
+		inside.add_child(_grid(from, 4, func(id: String): _move(from, to, id)))
 		row.add_child(col)
 	v.add_child(row)
-	v.add_child(_button(tr2("back"), func(): _close_bag()))
+	v.add_child(_button(tr2("back"), func(): _close_bag(), 340, "ui_close"))
 
 func _close_bag() -> void:
 	_clear_screen()
 	hud.visible = true
 	stick.enabled = true
-	_music("town")
+	_music("town" if step < 9 else "emotional")
 	_refresh_hotbar()
 
 func _clear_screen() -> void:
@@ -584,7 +703,22 @@ func _overlay(background: Color) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	center.add_child(v)
+	screen.modulate.a = 0.0
+	create_tween().tween_property(screen, "modulate:a", 1.0, 0.18)
 	return v
+
+const TITLE_SHADER := """
+shader_type canvas_item;
+varying vec2 at;
+void vertex() { at = VERTEX; }
+void fragment() {
+	vec4 base = texture(TEXTURE, UV);
+	float inside = step(0.9, COLOR.r) * step(0.9, COLOR.g);
+	vec3 gold = mix(vec3(1.0, 0.98, 0.9), vec3(1.0, 0.74, 0.42), clamp(at.y / 90.0, 0.0, 1.0));
+	float shine = smoothstep(0.06, 0.0, abs(fract((at.x + at.y * 0.6) / 900.0 - TIME * 0.22) - 0.5));
+	COLOR = vec4(mix(COLOR.rgb, gold + shine * 0.5, inside), COLOR.a * base.a);
+}
+"""
 
 func _show_title() -> void:
 	if is_instance_valid(box):
@@ -594,48 +728,122 @@ func _show_title() -> void:
 	stick.enabled = false
 	_music("opening")
 	screen = _full(Control.new(), root)
+	screen.clip_contents = true
 	var art := TextureRect.new()
 	art.texture = load("res://assets/icon/cover.jpg")
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_full(art, screen)
+	_full(MenuFx.new(high), screen)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	screen.add_child(v)
 	v.position = Vector2(60, 90)
-	var title := _label("Re:Zero", 76, Color.WHITE)
+	var title := _label("Re:Zero", 84, Color.WHITE)
 	title.add_theme_color_override("font_outline_color", Color("#3b1d52"))
-	title.add_theme_constant_override("outline_size", 18)
+	title.add_theme_constant_override("outline_size", 20)
+	title.add_theme_color_override("font_shadow_color", Color(0.05, 0.0, 0.12, 0.6))
+	title.add_theme_constant_override("shadow_offset_y", 7)
+	title.add_theme_constant_override("shadow_outline_size", 20)
+	var shader := Shader.new()
+	shader.code = TITLE_SHADER
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	title.material = material
 	v.add_child(title)
-	var sub := _label(tr2("subtitle"), 24, Color.WHITE)
+	var sub := _label(tr2("subtitle"), 24, Color("#fbe9ff"))
 	sub.add_theme_color_override("font_outline_color", Color("#3b1d52"))
 	sub.add_theme_constant_override("outline_size", 10)
 	v.add_child(sub)
 	if sin_index >= 0:
-		v.add_child(_button(tr2("continue"), func(): _play(false)))
-	v.add_child(_button(tr2("new"), func(): _show_sins()))
-	v.add_child(_button(tr2("arc2_btn"), func(): arc2_start()))
-	v.add_child(_button(tr2("chars"), func(): _show_gallery(0)))
-	v.add_child(_button(tr2("settings"), func(): _show_settings()))
+		v.add_child(_button(tr2("continue"), func(): _play(false), 340, "ui_start"))
+	v.add_child(_button(tr2("new"), func(): _show_sins(), 340, "ui_new"))
+	v.add_child(_button(tr2("chars"), func(): _show_gallery(0), 340, "ui_chars"))
+	v.add_child(_button(tr2("settings"), func(): _show_settings(), 340, "ui_settings"))
+	# everything settles in one after another
+	var delay := 0.0
+	for c in v.get_children():
+		c.modulate.a = 0.0
+		var tw := create_tween()
+		tw.tween_interval(delay)
+		tw.tween_property(c, "modulate:a", 1.0, 0.3)
+		delay += 0.07
 
 func _show_settings() -> void:
 	var v := _overlay(Color("#2b1d3d"))
 	v.add_child(_label(tr2("settings"), 40, Color.WHITE))
-	v.add_child(_button("%s: %s" % [tr2("language"), tr2("lang_name")], func(): lang = 1 - lang; _changed(), 460))
-	v.add_child(_button("%s: %s" % [tr2("quality"), tr2("high" if high else "low")], func(): high = not high; _changed(), 460))
-	v.add_child(_button("%s: %d" % [tr2("fps"), fps], func(): fps = {30: 60, 60: 90, 90: 120, 120: 30}.get(fps, 90); _changed(), 460))
-	v.add_child(_button("%s: %s" % [tr2("music"), tr2("on" if music_on else "off")], func(): music_on = not music_on; _changed(); _music("opening"), 460))
-	v.add_child(_button("%s: %s" % [tr2("sound"), tr2("on" if sound_on else "off")], func(): sound_on = not sound_on; _changed(), 460))
-	v.add_child(_button(tr2("back"), func(): _show_title(), 460))
+	v.add_child(_button("%s: %s" % [tr2("language"), LANGS[lang]], func(): lang = (lang + 1) % LANGS.size(); _changed(), 460, "ui_lang"))
+	v.add_child(_button("%s: %s" % [tr2("quality"), tr2("high" if high else "low")], func(): high = not high; _changed(), 460, "ui_quality"))
+	v.add_child(_button("%s: %d" % [tr2("fps"), fps], func(): fps = {30: 60, 60: 90, 90: 120, 120: 30}.get(fps, 90); _changed(), 460, "ui_fps"))
+	v.add_child(_button("%s: %s" % [tr2("music"), tr2("on" if music_on else "off")], func(): music_on = not music_on; _changed(); _music("opening"), 460, "ui_off" if music_on else "ui_on"))
+	v.add_child(_button("%s: %s" % [tr2("sound"), tr2("on" if sound_on else "off")], func(): sound_on = not sound_on; _changed(); _sfx("ui_on"), 460, "ui_off"))
+	v.add_child(_button(tr2("back"), func(): _show_title(), 460, "ui_back"))
 
 func _changed() -> void:
 	_apply_settings()
 	_store()
 	_show_settings()
 
+func _show_quests() -> void:
+	var v := _overlay(Color(0.1, 0.06, 0.15, 0.93))
+	v.add_child(_label("%s   ● %d" % [tr2("quests"), Inv.count(inv.bag, "coin")], 34, Color.WHITE))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	for q in Quests.LIST:
+		var e: Dictionary = quests.entry(q[0])
+		var panel := PanelContainer.new()
+		var state := tr2("done") if e.done else "%d/%d   +%d ●" % [e.n, q[2], q[3]]
+		var l := _label("%s   %s\n%s" % [loc(q[5]), state, loc(q[6])], 18)
+		l.custom_minimum_size = Vector2(560, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		panel.add_child(l)
+		if e.done:
+			panel.modulate = Color(0.7, 1.0, 0.7)
+		grid.add_child(panel)
+	v.add_child(grid)
+	v.add_child(_button(tr2("back"), func(): _close_bag(), 240, "ui_close"))
+
+func _buy(id: String, price: int, upgrade: bool) -> void:
+	if (upgrade and id in owned) or not Inv.take(inv.bag, "coin", price):
+		_sfx("deny")
+		_show_shop(tr2("owned") if upgrade and id in owned else tr2("no_coins"))
+		return
+	if upgrade:
+		owned.append(id)
+	else:
+		Inv.add(inv.bag, id)
+	_sfx("buy")
+	quests.event("buy")
+	_store()
+	_show_shop(tr2("bought"))
+
+func _show_shop(note := "") -> void:
+	var v := _overlay(Color(0.1, 0.06, 0.15, 0.93))
+	v.add_child(_label("%s   ● %d" % [tr2("shop"), Inv.count(inv.bag, "coin")], 34, Color.WHITE))
+	for item in Shop.GOODS:
+		var id: String = item[0]
+		var price: int = item[1]
+		var b := _button("%s  —  %d ●   (%d)\n%s" % [loc(Inv.ITEMS[id].name), price, Inv.count(inv.bag, id), loc(Inv.ITEMS[id].info)], func(): _buy(id, price, false), 760, "")
+		b.add_theme_font_size_override("font_size", 19)
+		b.icon = load("res://assets/items/%s.png" % id)
+		b.expand_icon = true
+		v.add_child(b)
+	for item in Shop.UPGRADES:
+		var id: String = item[0]
+		var price: int = item[1]
+		var b := _button("%s  —  %s\n%s" % [loc(item[2]), tr2("owned") if id in owned else "%d ●" % price, loc(item[3])], func(): _buy(id, price, true), 760, "")
+		b.add_theme_font_size_override("font_size", 19)
+		b.icon = load("res://assets/items/%s.png" % id)
+		b.expand_icon = true
+		v.add_child(b)
+	v.add_child(_label(note, 20, Color("#ffe27a")))
+	v.add_child(_button(tr2("back"), func(): _close_bag(), 240, "ui_close"))
+
 func _show_gallery(arc: int) -> void:
 	var v := _overlay(Color("#2b1d3d"))
-	v.add_child(_label(D.ARCS[arc][lang], 34, Color.WHITE))
+	v.add_child(_label(loc(D.ARCS[arc]), 34, Color.WHITE))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	grid.add_theme_constant_override("h_separation", 24)
@@ -658,15 +866,15 @@ func _show_gallery(arc: int) -> void:
 		if arc > 1:
 			pic.modulate = Color(0.35, 0.3, 0.45)
 		card.add_child(pic)
-		card.add_child(_label(D.NAMES[id][lang] if arc < 2 else "???", 20, Color.WHITE))
+		card.add_child(_label(loc(D.NAMES[id]) if arc < 2 else "???", 20, Color.WHITE))
 		grid.add_child(card)
 	if arc > 1:
 		v.add_child(_label(tr2("locked"), 22, Color("#f6d79a")))
 	var nav := HBoxContainer.new()
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
-	nav.add_child(_button("◀", func(): _show_gallery(posmod(arc - 1, D.ARCS.size())), 110))
-	nav.add_child(_button(tr2("back"), func(): _show_title(), 220))
-	nav.add_child(_button("▶", func(): _show_gallery(posmod(arc + 1, D.ARCS.size())), 110))
+	nav.add_child(_button("◀", func(): _show_gallery(posmod(arc - 1, D.ARCS.size())), 110, "ui_page"))
+	nav.add_child(_button(tr2("back"), func(): _show_title(), 220, "ui_back"))
+	nav.add_child(_button("▶", func(): _show_gallery(posmod(arc + 1, D.ARCS.size())), 110, "ui_page"))
 	v.add_child(nav)
 
 func _show_sins() -> void:
@@ -675,9 +883,9 @@ func _show_sins() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	for i in D.SINS.size():
-		grid.add_child(_button(D.SINS[i][lang], func(): sin_index = i; _play(true), 300))
+		grid.add_child(_button(loc(D.SINS[i]), func(): sin_index = i; _play(true), 300, "ui_sin"))
 	v.add_child(grid)
-	v.add_child(_button(tr2("back"), func(): _show_title()))
+	v.add_child(_button(tr2("back"), func(): _show_title(), 340, "ui_back"))
 
 func _play(fresh: bool) -> void:
 	_clear_screen()
@@ -692,6 +900,8 @@ func _play(fresh: bool) -> void:
 		energy = 100.0
 		clock = 14.0 * 60.0
 		coins_found = []
+		owned = []
+		quests.data = {}
 		inv.reset()
 		_outside(WAKE)
 		_store()
@@ -703,6 +913,9 @@ func _play(fresh: bool) -> void:
 		await cinema.opening()
 		busy = false
 		_say("intro")
+	elif step == 8:
+		_outside(WAKE)
+		arc2.start()
 	elif step >= 9:
 		go("bedroom", World2.AREAS["bedroom"].position + Vector2(330, 480))
 		hud.visible = true
@@ -715,24 +928,11 @@ func _play(fresh: bool) -> void:
 		hud.visible = true
 		stick.enabled = true
 		_refresh()
-	if step < 9:
+	if step < 8:
 		_music("town")
 
 func following() -> bool:
 	return step in [2, 3]
-
-func arc2_start() -> void:
-	_clear_screen()
-	if sin_index < 0:
-		sin_index = 0
-	combat.stop()
-	arc2.clear_cast()
-	pose(hero, "idle")
-	daylight.color = Color.WHITE
-	loops = 0
-	energy = 100.0
-	inv.reset()
-	arc2.start()
 
 func _outside(at: Vector2) -> void:
 	go("capital", at)
@@ -741,11 +941,13 @@ func _inside() -> void:
 	go("loot", Vector2(4576, 610))
 
 func _refresh() -> void:
-	goal.text = D.GOALS[step][lang]
+	goal.text = loc(D.GOALS[step])
 	if loops > 0:
 		goal.text += "   (%s %d)" % [tr2("loop"), loops + 1]
 	var mb: Button = hud.get_node("MapButton")
 	mb.text = tr2("map")
+	var qb: Button = hud.get_node("QuestButton")
+	qb.text = tr2("quests")
 	npcs["emilia"].visible = following() or step == 8
 	if step >= 9:
 		arc2.populate()
@@ -767,7 +969,7 @@ func _show_map() -> void:
 	var v := _overlay(Color(0.1, 0.06, 0.15, 0.92))
 	v.add_child(_label(tr2("map"), 34, Color.WHITE))
 	v.add_child(MapView.new(self))
-	v.add_child(_button(tr2("back"), func(): _close_bag(), 240))
+	v.add_child(_button(tr2("back"), func(): _close_bag(), 240, "ui_close"))
 
 func goal_pos() -> Vector2:
 	if step >= 9:
@@ -819,7 +1021,7 @@ func _show_line() -> void:
 	var parts := _dialog_base()
 	var panel: PanelContainer = parts[0]
 	var row: HBoxContainer = parts[1]
-	line_label = _label(line[1 + lang], 27)
+	line_label = _label(loc([line[1], line[2]]), 27)
 	line_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if lang == 1 else HORIZONTAL_ALIGNMENT_LEFT
 	line_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -847,7 +1049,7 @@ func _show_line() -> void:
 	pic.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(pic)
 	if line[0] != "":
-		side.add_child(_label(D.NAMES[line[0]][lang], 22))
+		side.add_child(_label(loc(D.NAMES[line[0]]), 22))
 		row.add_child(side)
 	panel.gui_input.connect(_tap)
 	for c in panel.find_children("*", "Control", true, false):
@@ -889,7 +1091,7 @@ func ask(key: String, extra := "") -> int:
 	if extra != "":
 		v.add_child(_label(extra, 22))
 	for i in D.CHOICES[key].size():
-		var b := _button(D.CHOICES[key][i][lang], func(): choose(i), 620)
+		var b := _button(loc(D.CHOICES[key][i]), func(): choose(i), 620, "choice")
 		b.custom_minimum_size.y = 50
 		v.add_child(b)
 	choosing = true
@@ -968,15 +1170,19 @@ func _interact() -> void:
 	var spot := _near()
 	if busy or spot.is_empty() or not lines.is_empty() or is_instance_valid(screen) or is_instance_valid(box):
 		return
-	_sfx("door" if spot.id == "loot" else "talk")
+	_sfx({"loot": "door", "door": "door", "chest": "chest", "shop": "ui_shop", "cloth": "ui_shop", "clean": "sweep", "bed": "sleep"}.get(spot.id, "talk"))
 	pose(hero, "idle")
 	if step >= 9:
 		arc2.interact(spot)
 		return
 	match spot.id:
 		"chest":
+			quests.event("chest")
 			_show_chest()
+		"cloth":
+			_show_shop()
 		"vendor":
+			quests.event("vendor")
 			if step == 0:
 				await talk("money")
 				_advance_story(1)
@@ -988,6 +1194,7 @@ func _interact() -> void:
 				_advance_story(5)
 			elif Inv.take(inv.bag, "coin", 2):
 				Inv.add(inv.bag, "appa")
+				quests.event("buy")
 				_store()
 				await talk("buy")
 				_refresh_hotbar()
@@ -1029,7 +1236,7 @@ func _physics_process(delta: float) -> void:
 	# A light push walks, a full push runs.
 	var running := dir.length() > 0.75 and energy > 1.0
 	if running:
-		energy = maxf(0.0, energy - delta * 4.0)
+		energy = maxf(0.0, energy - delta * (2.0 if "shoes" in owned else 4.0))
 	else:
 		energy = minf(100.0, energy + delta * (5.0 if dir == Vector2.ZERO else 2.0))
 	player.velocity = dir.normalized() * (RUN if running else WALK) if dir != Vector2.ZERO else Vector2.ZERO
@@ -1039,7 +1246,8 @@ func _physics_process(delta: float) -> void:
 		if step_clock > (0.26 if running else 0.4):
 			step_clock = 0.0
 			_sfx("step")
-			if running:
+			walk_dust += 1.0
+			if running or (high and int(walk_dust) % 2 == 0):
 				cinema.dust(player.position)
 		face(hero, dir, 14.0 if running else 8.0, running)
 	elif hero.get_meta("pose").begins_with("walk") or hero.get_meta("pose") == "run":
@@ -1069,7 +1277,7 @@ func _animate(delta: float) -> void:
 		var speed: float = a.get_meta("speed", 0.0)
 		var base: float = a.get_meta("size") * 0.5
 		if speed > 0.0:
-			var t: float = a.get_meta("clock", 0.0) + delta * speed
+			var t: float = a.get_meta("clock", 0.0) + delta * speed * maxf(1.0, s.hframes / 4.5)
 			a.set_meta("clock", t)
 			s.frame = int(t) % s.hframes
 			s.position.y = -absf(sin(t * PI / 2.0)) * 3.0
@@ -1094,6 +1302,7 @@ func _process(delta: float) -> void:
 		if typing >= line_label.get_total_character_count():
 			line_label.visible_characters = -1
 	effects.visible = high
+	vignette.visible = high and hud.visible
 	for c in clouds:
 		c.visible = high and area == "capital"
 		c.position.x = wrapf(c.position.x + delta * 14.0, -200.0, MAP.x * T + 200.0)
@@ -1107,8 +1316,9 @@ func _process(delta: float) -> void:
 			if p.node.visible and player.position.distance_to(p.pos) < 40.0 and Inv.add(inv.bag, p.id):
 				coins_found.append(p.key)
 				p.node.visible = false
-				_sfx("talk")
-				_toast("+1 " + Inv.ITEMS[p.id].name[lang])
+				_sfx("coin")
+				quests.event("pickup")
+				_toast("+1 " + loc(Inv.ITEMS[p.id].name))
 				_store()
 				_refresh_hotbar()
 		clock_label.text = "%s 1  %02d:%02d\n● %d" % [tr2("day"), int(clock) / 60, int(clock) % 60 / 10 * 10, Inv.count(inv.bag, "coin")]
@@ -1121,7 +1331,7 @@ func _process(delta: float) -> void:
 	var spot := _near()
 	action.visible = hud.visible and (combat.active or not spot.is_empty())
 	if action.visible:
-		var key: String = spot.get("label", "open" if spot.get("id") == "chest" else ("enter" if spot.get("id") == "loot" else "talk"))
+		var key: String = spot.get("label", "open" if spot.get("id") == "chest" else ("enter" if spot.get("id") == "loot" else ("shop" if spot.get("id") == "cloth" else "talk")))
 		action.text = tr2("hit" if combat.active else key)
 	if Input.is_action_just_pressed("act"):
 		if not lines.is_empty():

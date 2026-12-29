@@ -40,6 +40,17 @@ func solid(pos: Vector2, size: Vector2) -> void:
 	body.add_child(shape)
 	g.world.add_child(body)
 
+# Things fixed to a wall or lying flat cast no ground shadow.
+const FLAT := ["wall", "painting", "painting2", "mwindow", "window_in", "door", "mdoor", "chandelier", "sconce", "shelf",
+	"flower0", "flower1", "flower2", "banner", "castle", "facade", "rug", "rug_round", "dirt", "hole", "circle", "carpet", "bridge"]
+
+func _shadow(holder: Node2D, width: float) -> void:
+	var shade := Sprite2D.new()
+	shade.texture = g._tex("shadow")
+	shade.scale = Vector2(width * 1.25 / 96.0, clampf(width * 0.34, 12.0, 70.0) / 32.0)
+	shade.position = Vector2(width * 0.05, -3)
+	holder.add_child(shade)
+
 func prop(tex: String, x: float, y: float, block := Vector2.ZERO) -> Node2D:
 	var holder := Node2D.new()
 	holder.position = Vector2(x, y)
@@ -47,6 +58,8 @@ func prop(tex: String, x: float, y: float, block := Vector2.ZERO) -> Node2D:
 	s.texture = g._tex(tex)
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	s.offset = Vector2(0, -s.texture.get_height() / 2.0)
+	if tex not in FLAT:
+		_shadow(holder, s.texture.get_width())
 	holder.add_child(s)
 	g.world.add_child(holder)
 	if block != Vector2.ZERO:
@@ -60,6 +73,9 @@ func house(tex: String, x: float, y: float) -> void:
 	buildings.append([Rect2(x - w / 2.0, y - 150, w, 150), HOUSE_COLORS[tex]])
 	for dx in [-w / 2.0 + 62, w / 2.0 - 62]:
 		glow(Vector2(x + dx, y - 70), 70)
+	if not tex.begins_with("house_slum") and tex != "house_loot":
+		for dx in [-w / 2.0 + 16, w / 2.0 - 16]:
+			prop("plant", x + dx, y + 8)
 
 func glow(pos: Vector2, radius: int) -> void:
 	var gradient := Gradient.new()
@@ -82,6 +98,36 @@ func glow(pos: Vector2, radius: int) -> void:
 	s.visible = false
 	g.add_child(s)
 	g.glows.append(s)
+
+# A dark strip that fades away from the edge of a wall.
+func shade_edge(r: Rect2, side := "top") -> void:
+	var p := Polygon2D.new()
+	p.texture = g._tex("ao")
+	var a := r.position
+	var b := Vector2(r.end.x, r.position.y)
+	var c := r.end
+	var d := Vector2(r.position.x, r.end.y)
+	p.polygon = PackedVector2Array([a, b, c, d])
+	var full := PackedVector2Array([Vector2(0, 0), Vector2(8, 0), Vector2(8, 64), Vector2(0, 64)])
+	if side == "left":
+		full = PackedVector2Array([Vector2(0, 0), Vector2(0, 64), Vector2(8, 64), Vector2(8, 0)])
+	elif side == "right":
+		full = PackedVector2Array([Vector2(0, 64), Vector2(0, 0), Vector2(8, 0), Vector2(8, 64)])
+	p.uv = full
+	p.z_index = -15
+	g.add_child(p)
+
+func shaft(top: Vector2, width: float, length: float, slant := 60.0, warm := Color(1.0, 0.93, 0.72)) -> void:
+	var p := Polygon2D.new()
+	p.polygon = PackedVector2Array([top + Vector2(-width / 2, 0), top + Vector2(width / 2, 0),
+		top + Vector2(width * 0.8 + slant, length), top + Vector2(-width * 0.8 + slant, length)])
+	var clear := Color(warm, 0.0)
+	p.vertex_colors = PackedColorArray([Color(warm, 0.2), Color(warm, 0.2), clear, clear])
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	p.material = m
+	p.z_index = -13
+	g.add_child(p)
 
 func particles(pos: Vector2, color: Color, amount: int, life: float, gravity: Vector2, spread: Vector2, speed: float, dot: float) -> void:
 	var p := CPUParticles2D.new()
@@ -171,6 +217,8 @@ func build() -> void:
 		house("house_green" if x % 500 == 100 else "house_inn", x, 2230)
 
 	prop("fountain", 1536, 1120, Vector2(130, 70))
+	for p in [[1450, 1135], [1622, 1135], [1450, 1070], [1622, 1070]]:
+		prop("plant", p[0], p[1])
 	prop("stall", 1800, 1020, Vector2(200, 60))
 	prop("stall_veg", 1290, 990, Vector2(160, 50))
 	prop("stall_cloth", 1320, 1300, Vector2(160, 50))
@@ -249,6 +297,17 @@ func _room() -> void:
 	solid(Vector2(r.get_center().x, r.end.y + 20), Vector2(r.size.x, 40))
 	solid(Vector2(r.position.x - 20, r.get_center().y), Vector2(40, r.size.y))
 	solid(Vector2(r.end.x + 20, r.get_center().y), Vector2(40, r.size.y))
+	shade_edge(Rect2(r.position.x, 192, r.size.x, 56))
+	shade_edge(Rect2(r.position.x, 192, 44, r.size.y - 192), "left")
+	shade_edge(Rect2(r.end.x - 44, 192, 44, r.size.y - 192), "right")
+	for x in [4420, 4730]:
+		shaft(Vector2(x, 160), 66, 340, 70.0, Color(1.0, 0.72, 0.45))
+	for x in [4330, 4640, 4990]:
+		prop("sconce", x, 150)
+		glow(Vector2(x, 122), 80)
+		g.glows.back().modulate.a = 0.4
+		g.glows.back().add_to_group("room_lamps")
+	prop("painting2", 4560, 140)
 	var rug := prop("rug", 4576, 560)
 	rug.z_index = -5
 	for x in [4090, 4230, 4920]:

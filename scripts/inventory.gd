@@ -8,6 +8,7 @@ const ITEMS := {
 	"chips": {"name": ["Corn snack", "چبس ذرة"], "info": ["Restores 30 energy.", "يرجع ٣٠ طاقة."], "energy": 30},
 	"coin": {"name": ["Copper coin", "عملة نحاس"], "info": ["Two coins buy an appa.", "عملتين تشتري تفاحة."]},
 	"appa": {"name": ["Appa", "آبا (تفاح)"], "info": ["Restores 50 energy.", "يرجع ٥٠ طاقة."], "energy": 50},
+	"bandage": {"name": ["Bandage", "ضماد"], "info": ["Heals one heart during a fight.", "يرجع قلب وقت القتال."], "energy": 20},
 	"insignia": {"name": ["Insignia", "الشارة"], "info": ["It belongs to the silver-haired girl.", "تخص البنية أم الشعر الفضي."]},
 }
 

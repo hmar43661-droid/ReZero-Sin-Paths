@@ -14,6 +14,8 @@ var spawn_clock := 0.0
 var ally: Node2D
 var ally_clock := 0.0
 var hearts: HBoxContainer
+# name: [health, walking pace, lunge pace, run frames]
+const KINDS := {"wolf": [2, 85.0, 240.0, 6], "boar": [4, 65.0, 205.0, 6], "demon": [5, 55.0, 185.0, 5]}
 
 func _init(game: Node2D) -> void:
 	g = game
@@ -21,7 +23,7 @@ func _init(game: Node2D) -> void:
 func start(total: int, helper: Node2D = null) -> void:
 	_clear()
 	left = total
-	hp = 5
+	hp = max_hp()
 	invul = 1.0
 	cool = 0.0
 	spawn_clock = 0.6
@@ -36,10 +38,25 @@ func start(total: int, helper: Node2D = null) -> void:
 		hearts.offset_top = 92
 	_draw_hearts()
 
+func max_hp() -> int:
+	return 6 if "charm" in g.owned else 5
+
+func heal() -> void:
+	hp = mini(max_hp(), hp + 1)
+	_draw_hearts()
+
+func beast_sprite(kind: String) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = g._tex(kind + "_run")
+	s.hframes = KINDS[kind][3]
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.scale = Vector2(0.8, 0.8)
+	return s
+
 func _draw_hearts() -> void:
 	for c in hearts.get_children():
 		c.queue_free()
-	for i in 5:
+	for i in max_hp():
 		var t := TextureRect.new()
 		t.texture = g._tex("heart")
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -68,17 +85,15 @@ func _spawn() -> void:
 	shadow.polygon = pts
 	shadow.color = Color(0, 0, 0, 0.35)
 	e.add_child(shadow)
-	var s := Sprite2D.new()
-	s.texture = g._tex("beast")
-	s.hframes = 4
-	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	s.scale = Vector2(0.85, 0.85)
-	s.offset = Vector2(0, -38)
+	var kind: String = KINDS.keys()[randi() % KINDS.size()]
+	var s := beast_sprite(kind)
+	s.offset = Vector2(0, -62)
 	e.add_child(s)
 	var side := 1.0 if randf() < 0.5 else -1.0
 	var r: Rect2 = g.World2.AREAS["forest"]
 	e.position = (g.player.position + Vector2(side * randf_range(300, 420), randf_range(-190, 190))).clamp(r.position + Vector2(60, 100), r.end - Vector2(60, 40))
-	e.set_meta("hp", 3)
+	e.set_meta("hp", KINDS[kind][0])
+	e.set_meta("kind", kind)
 	e.set_meta("clock", randf() * 4.0)
 	e.set_meta("knock", Vector2.ZERO)
 	g.world.add_child(e)
@@ -93,9 +108,22 @@ func hurt_enemy(e: Node2D, damage: int, from: Vector2) -> void:
 	s.modulate = Color(3, 3, 3)
 	g.create_tween().tween_property(s, "modulate", Color.WHITE, 0.25)
 	g.cinema.burst(e.position + Vector2(0, -30), Color("#c9a7ff"), 8, 220.0)
-	g._sfx("sword")
+	g._sfx("hit")
 	if life <= 0:
 		enemies.erase(e)
+		g.quests.event("beast")
+		var body := Sprite2D.new()
+		body.texture = g._tex(e.get_meta("kind") + "_down")
+		body.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		body.scale = Vector2(0.8, 0.8)
+		body.offset = Vector2(0, -62)
+		body.flip_h = s.flip_h
+		body.position = e.position
+		g.world.add_child(body)
+		var tw := g.create_tween()
+		tw.tween_interval(0.5)
+		tw.tween_property(body, "modulate:a", 0.0, 0.6)
+		tw.tween_callback(body.queue_free)
 		g.cinema.burst(e.position + Vector2(0, -25), Color("#3a2a48"), 26, 200.0, 9.0, -60.0, 0.6)
 		e.queue_free()
 
@@ -113,9 +141,10 @@ func attack() -> void:
 		aim = (best.position - g.player.position).normalized()
 	g.pose(g.hero, "point")
 	g.player_sprite.flip_h = aim.x < 0
+	g._sfx("sword")
 	g.cinema.slash(g.player.position + Vector2(0, -40) + aim * 24.0, aim.angle(), Color("#fff3b0"), 62.0)
 	if best != null:
-		hurt_enemy(best, 1, g.player.position)
+		hurt_enemy(best, 2 if "stick" in g.owned else 1, g.player.position)
 
 func tick(delta: float) -> void:
 	if not active:
@@ -136,7 +165,8 @@ func tick(delta: float) -> void:
 		var t: float = e.get_meta("clock") + delta
 		e.set_meta("clock", t)
 		# run in, pause, lunge
-		var pace := 70.0 if fmod(t, 2.2) < 1.5 else 215.0
+		var lunge := fmod(t, 2.2) >= 1.5
+		var pace: float = KINDS[e.get_meta("kind")][2 if lunge else 1]
 		if knock.length() > 20.0:
 			e.position += knock * delta
 			e.set_meta("knock", knock * (1.0 - delta * 6.0))
@@ -144,12 +174,22 @@ func tick(delta: float) -> void:
 			e.position += to.normalized() * pace * delta
 		var s: Sprite2D = e.get_child(1)
 		s.flip_h = to.x < 0
-		s.frame = int(t * (13.0 if pace > 100.0 else 8.0)) % 4
+		var kind: String = e.get_meta("kind")
+		# bare the fangs when close
+		var biting := to.length() < 75.0
+		var want: String = kind + ("_bite" if biting else "_run")
+		if e.get_meta("look", kind + "_run") != want:
+			e.set_meta("look", want)
+			s.frame = 0
+			s.hframes = 1 if biting else KINDS[kind][3]
+			s.texture = g._tex(want)
+		if not biting:
+			s.frame = int(t * (13.0 if lunge else 8.0)) % s.hframes
 		if to.length() < 40.0 and invul <= 0.0:
 			hp -= 1
 			invul = 1.3
 			_draw_hearts()
-			g._sfx("door")
+			g._sfx("hurt")
 			g.cinema.shake(14.0)
 			g.cinema.hurt(g.hero)
 			e.set_meta("knock", -to.normalized() * 380.0)
@@ -183,7 +223,7 @@ func _ally(delta: float) -> void:
 	if target != null and ally_clock <= 0.0 and target.position.distance_to(ally.position) < 220.0:
 		ally_clock = 1.5
 		flail(ally, target.position + Vector2(0, -30))
-		hurt_enemy(target, 3, ally.position)
+		hurt_enemy(target, 4, ally.position)
 
 func flail(from_node: Node2D, to: Vector2) -> void:
 	var from := from_node.position + Vector2(0, -55)
