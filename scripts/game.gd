@@ -9,6 +9,13 @@ const Inv := preload("res://scripts/inventory.gd")
 const Cinema := preload("res://scripts/cinema.gd")
 const World := preload("res://scripts/world.gd")
 const MapView := preload("res://scripts/mapview.gd")
+const World2 := preload("res://scripts/world_arc2.gd")
+const Arc2 := preload("res://scripts/arc2.gd")
+const Combat := preload("res://scripts/combat.gd")
+const DIRS := ["right", "dr", "front", "dl", "left", "ul", "back", "ur"]
+const STATIC := {"beatrice": ["res://assets/chars/beatrice.png", 104.0], "villager_boy": ["res://assets/world/villager_boy.png", 84.0],
+	"villager_girl": ["res://assets/world/villager_girl.png", 84.0], "villager_man": ["res://assets/world/villager_man.png", 106.0],
+	"villager_woman": ["res://assets/world/villager_woman.png", 104.0]}
 const T := 48
 const MAP := Vector2i(64, 48)
 const WALK := 150.0
@@ -25,7 +32,9 @@ var fps := 90
 var sin_index := -1
 var step := 0
 var loops := 0
-var inside := false
+var area := "capital"
+var arc2: RefCounted
+var combat: RefCounted
 var choosing := false
 
 var world: Node2D
@@ -88,6 +97,8 @@ func _ready() -> void:
 	theme_res = _make_theme()
 	_build_world()
 	_build_ui()
+	combat = Combat.new(self)
+	arc2 = Arc2.new(self)
 	_show_title()
 
 # ---------- persistence and settings ----------
@@ -193,10 +204,12 @@ func actor(who: String, pos: Vector2, size := 1.1, parent: Node = null) -> Node2
 	holder.set_meta("who", who)
 	holder.set_meta("size", size)
 	holder.set_meta("phase", randf() * TAU)
-	if who == "puck":
-		shadow.visible = false
-		s.texture = load("res://assets/chars/puck.png")
+	if STATIC.has(who):
+		s.texture = load(STATIC[who][0])
+		var k: float = STATIC[who][1] / s.texture.get_height()
+		s.scale = Vector2(k, k)
 		s.offset = Vector2(0, -s.texture.get_height() / 2.0)
+		holder.set_meta("static", true)
 	else:
 		# Sprite cells are 256x224 at double resolution, feet 4px above the bottom.
 		s.scale = Vector2(size, size) * 0.5
@@ -206,10 +219,17 @@ func actor(who: String, pos: Vector2, size := 1.1, parent: Node = null) -> Node2
 	(world if parent == null else parent).add_child(holder)
 	return holder
 
+func has_pose(node: Node2D, name: String) -> bool:
+	return ResourceLoader.exists("res://assets/sprites/%s_%s.png" % [node.get_meta("who"), name])
+
 func pose(node: Node2D, name: String, speed := 0.0) -> void:
 	var s: Sprite2D = node.get_child(1)
 	node.set_meta("speed", speed)
-	if node.get_meta("who") == "puck" or node.get_meta("pose", "") == name:
+	if node.get_meta("static", false):
+		return
+	if name in DIRS or name.begins_with("walk_"):
+		s.flip_h = false
+	if node.get_meta("pose", "") == name:
 		return
 	node.set_meta("pose", name)
 	var path := "res://assets/sprites/%s_%s.png" % [node.get_meta("who"), name]
@@ -220,15 +240,30 @@ func pose(node: Node2D, name: String, speed := 0.0) -> void:
 	s.hframes = tex.get_width() / 256
 	s.texture = tex
 
-# Picks the walk strip for a direction and mirrors it when heading left.
+func dir_name(d: Vector2) -> String:
+	return DIRS[posmod(int(round(d.angle() / (PI / 4.0))), 8)]
+
+# Picks the walk animation for one of eight directions.
 func face(node: Node2D, dir: Vector2, speed := 9.0, run := false) -> void:
+	if node.get_meta("static", false):
+		return
 	var s: Sprite2D = node.get_child(1)
-	if absf(dir.x) > absf(dir.y) * 0.8:
-		pose(node, "run" if run else "walk", speed)
+	var name := dir_name(dir)
+	node.set_meta("last_dir", name)
+	var side := name in ["right", "left"] or (run and name not in ["front", "back"] and has_pose(node, "run"))
+	if has_pose(node, "walk_" + name) and not (node.get_meta("who") == "subaru" and side):
+		pose(node, "walk_" + name, speed * 0.8)
+	elif side or (not has_pose(node, "walk_" + name) and absf(dir.x) > absf(dir.y) * 0.8):
+		pose(node, "run" if run and has_pose(node, "run") else "walk", speed)
 		s.flip_h = dir.x < 0
 	else:
 		pose(node, "walkup" if dir.y < 0 else "walkdown", speed * 0.8)
 		s.flip_h = false
+
+# Stand still, still looking the way the character was going.
+func rest(node: Node2D) -> void:
+	var name: String = node.get_meta("last_dir", "front")
+	pose(node, name if has_pose(node, name) else "idle")
 
 func _build_world() -> void:
 	seed(5)
@@ -236,6 +271,7 @@ func _build_world() -> void:
 	world.y_sort_enabled = true
 	scenery = World.new(self)
 	scenery.build()
+	World2.new(scenery).build()
 	add_child(world)
 	move_child(world, get_child_count() - 1)
 
@@ -276,18 +312,33 @@ func _build_world() -> void:
 	add_child(marker)
 
 func _camera_limits() -> void:
-	var r := ROOM if inside else Rect2(0, 0, MAP.x * T, MAP.y * T)
+	var r: Rect2 = World2.AREAS[area]
 	camera.limit_left = int(r.position.x)
 	camera.limit_top = int(r.position.y)
 	camera.limit_right = int(r.end.x)
-	camera.limit_bottom = int(r.end.y) + (190 if inside else 0)   # room for the dialogue box
+	camera.limit_bottom = int(r.end.y) + (190 if area in World2.ROOMS else 0)   # room for the dialogue box
+
+# Move Subaru to another area.
+func go(to: String, at: Vector2) -> void:
+	area = to
+	player.position = at
+	_camera_limits()
+	camera.position = Vector2(0, -40)
+	camera.zoom = Vector2(1.4, 1.4)
+	camera.reset_smoothing()
+	if not night:
+		daylight.color = Color.WHITE
+	for l in get_tree().get_nodes_in_group("room_lamps"):
+		l.visible = true
+	if step >= 9:
+		arc2.populate()
 
 func _night(on: bool) -> void:
 	night = on
 	var tw := create_tween()
 	tw.tween_property(daylight, "color", Color(0.62, 0.62, 0.9) if on else Color.WHITE, 1.0)
 	for g in glows:
-		g.visible = on
+		g.visible = on or g.is_in_group("room_lamps")
 
 # ---------- UI ----------
 func _pickup(id: String, pos: Vector2, key: int) -> void:
@@ -563,6 +614,7 @@ func _show_title() -> void:
 	if sin_index >= 0:
 		v.add_child(_button(tr2("continue"), func(): _play(false)))
 	v.add_child(_button(tr2("new"), func(): _show_sins()))
+	v.add_child(_button(tr2("arc2_btn"), func(): arc2_start()))
 	v.add_child(_button(tr2("chars"), func(): _show_gallery(0)))
 	v.add_child(_button(tr2("settings"), func(): _show_settings()))
 
@@ -603,12 +655,12 @@ func _show_gallery(arc: int) -> void:
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		pic.custom_minimum_size = Vector2(160, 205)
-		if arc > 0:
+		if arc > 1:
 			pic.modulate = Color(0.35, 0.3, 0.45)
 		card.add_child(pic)
-		card.add_child(_label(D.NAMES[id][lang] if arc == 0 else "???", 20, Color.WHITE))
+		card.add_child(_label(D.NAMES[id][lang] if arc < 2 else "???", 20, Color.WHITE))
 		grid.add_child(card)
-	if arc > 0:
+	if arc > 1:
 		v.add_child(_label(tr2("locked"), 22, Color("#f6d79a")))
 	var nav := HBoxContainer.new()
 	nav.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -629,6 +681,8 @@ func _show_sins() -> void:
 
 func _play(fresh: bool) -> void:
 	_clear_screen()
+	combat.stop()
+	arc2.clear_cast()
 	daylight.color = Color.WHITE
 	_night(false)
 	pose(hero, "idle")
@@ -649,28 +703,42 @@ func _play(fresh: bool) -> void:
 		await cinema.opening()
 		busy = false
 		_say("intro")
+	elif step >= 9:
+		go("bedroom", World2.AREAS["bedroom"].position + Vector2(330, 480))
+		hud.visible = true
+		stick.enabled = true
+		_refresh()
+		if step == 9:
+			arc2.start()
 	else:
 		_outside(WAKE)
 		hud.visible = true
 		stick.enabled = true
 		_refresh()
-	_music("town")
+	if step < 9:
+		_music("town")
 
 func following() -> bool:
 	return step in [2, 3]
 
+func arc2_start() -> void:
+	_clear_screen()
+	if sin_index < 0:
+		sin_index = 0
+	combat.stop()
+	arc2.clear_cast()
+	pose(hero, "idle")
+	daylight.color = Color.WHITE
+	loops = 0
+	energy = 100.0
+	inv.reset()
+	arc2.start()
+
 func _outside(at: Vector2) -> void:
-	inside = false
-	player.position = at
-	_camera_limits()
-	camera.position = Vector2(0, -40)
-	camera.reset_smoothing()
+	go("capital", at)
 
 func _inside() -> void:
-	inside = true
-	player.position = Vector2(4576, 610)
-	_camera_limits()
-	camera.reset_smoothing()
+	go("loot", Vector2(4576, 610))
 
 func _refresh() -> void:
 	goal.text = D.GOALS[step][lang]
@@ -679,6 +747,8 @@ func _refresh() -> void:
 	var mb: Button = hud.get_node("MapButton")
 	mb.text = tr2("map")
 	npcs["emilia"].visible = following() or step == 8
+	if step >= 9:
+		arc2.populate()
 	npcs["puck"].visible = npcs["emilia"].visible
 	if following():
 		npcs["emilia"].position = player.position + Vector2(-60, 10)
@@ -700,7 +770,9 @@ func _show_map() -> void:
 	v.add_child(_button(tr2("back"), func(): _close_bag(), 240))
 
 func goal_pos() -> Vector2:
-	if inside:
+	if step >= 9:
+		return arc2.goal()
+	if area != "capital":
 		return Vector2(-1000, -1000)
 	match step:
 		0, 2, 4:
@@ -842,7 +914,7 @@ func _cutscene(on: bool) -> void:
 func _advance_story(to: int) -> void:
 	step = to
 	_sfx("success")
-	_music("town")
+	_music("town" if to < 9 else "emotional")
 	_night(false)
 	_store()
 	_refresh()
@@ -852,15 +924,25 @@ func wake_up() -> void:
 	loops += 1
 	Inv.take(inv.bag, "insignia")
 	Inv.take(inv.chest, "insignia")
-	if Inv.count(inv.bag, "phone") + Inv.count(inv.chest, "phone") == 0:
+	if Inv.count(inv.bag, "phone") + Inv.count(inv.chest, "phone") == 0 and step < 9:
 		Inv.add(inv.bag, "phone")
-	_outside(WAKE)
+	_night(false)
+	if step >= 9 and area == "forest":
+		go("forest", World2.AREAS["forest"].position + Vector2(620, 700))
+	elif step >= 9:
+		go("bedroom", World2.AREAS["bedroom"].position + Vector2(330, 480))
+	else:
+		_outside(WAKE)
 	energy = 100.0
 	clock = 14.0 * 60.0
 	pose(hero, "idle")
 
 func _spots() -> Array:
-	if inside:
+	if combat.active:
+		return []
+	if step >= 9:
+		return arc2.spots()
+	if area != "capital":
 		return []
 	var list := [{"id": "chest", "pos": Vector2(1130, 830)}, {"id": "vendor", "pos": Vector2(1800, 1060)},
 		{"id": "veg", "pos": Vector2(1290, 1030)}, {"id": "cloth", "pos": Vector2(1320, 1330)}, {"id": "well", "pos": Vector2(770, 900)},
@@ -880,11 +962,17 @@ func _near() -> Dictionary:
 	return best
 
 func _interact() -> void:
+	if combat.active:
+		combat.attack()
+		return
 	var spot := _near()
 	if busy or spot.is_empty() or not lines.is_empty() or is_instance_valid(screen) or is_instance_valid(box):
 		return
 	_sfx("door" if spot.id == "loot" else "talk")
 	pose(hero, "idle")
+	if step >= 9:
+		arc2.interact(spot)
+		return
 	match spot.id:
 		"chest":
 			_show_chest()
@@ -932,6 +1020,7 @@ func _physics_process(delta: float) -> void:
 	_animate(delta)
 	if busy:
 		return
+	combat.tick(delta)
 	var dir := Vector2.ZERO
 	if hud.visible:
 		dir = Input.get_vector("left", "right", "up", "down")
@@ -953,15 +1042,9 @@ func _physics_process(delta: float) -> void:
 			if running:
 				cinema.dust(player.position)
 		face(hero, dir, 14.0 if running else 8.0, running)
-		facing = "back" if hero.get_meta("pose") == "walkup" else ("idle" if hero.get_meta("pose") == "walkdown" else "side")
-	else:
-		if hero.get_meta("pose") in ["walk", "run", "walkup", "walkdown"]:
-			if facing == "side":
-				pose(hero, "walk")
-				player_sprite.frame = 0
-			else:
-				pose(hero, facing)
-	if following() and not inside:
+	elif hero.get_meta("pose").begins_with("walk") or hero.get_meta("pose") == "run":
+		rest(hero)
+	if following() and area == "capital":
 		_follow(delta)
 	if hud.visible and lines.is_empty() and step in [1, 6] and player.position.distance_to(ALLEY) < 110.0:
 		cinema.alley()
@@ -976,7 +1059,7 @@ func _follow(delta: float) -> void:
 		e.position += to.normalized() * (RUN if fast else WALK) * delta
 		face(e, to, 12.0 if fast else 8.0)
 	else:
-		pose(e, "idle")
+		rest(e)
 
 func _animate(delta: float) -> void:
 	idle_time += delta
@@ -997,7 +1080,7 @@ func _animate(delta: float) -> void:
 			var breathe := 0.0 if a.get_meta("pose") == "fall" else sin(idle_time * 2.6 + a.get_meta("phase")) * 0.012
 			s.scale.y = base * (1.0 + breathe)
 	var puck: Node2D = npcs["puck"]
-	if following() and not inside and not busy:
+	if following() and area == "capital" and not busy:
 		puck.position = puck.position.lerp(npcs["emilia"].position + Vector2(-46, -6), minf(1.0, delta * 5.0))
 	puck.get_child(1).position.y = -34.0 + sin(idle_time * 3.0) * 7.0
 
@@ -1012,10 +1095,11 @@ func _process(delta: float) -> void:
 			line_label.visible_characters = -1
 	effects.visible = high
 	for c in clouds:
-		c.visible = high and not inside
+		c.visible = high and area == "capital"
 		c.position.x = wrapf(c.position.x + delta * 14.0, -200.0, MAP.x * T + 200.0)
-	marker.visible = hud.visible and goal_pos().x > 0
-	marker.position = goal_pos() + Vector2(-9, -190 + sin(idle_time * 5.0) * 8.0)
+	var aim := goal_pos()
+	marker.visible = hud.visible and aim.x > 0
+	marker.position = aim + Vector2(-9, -190 + sin(idle_time * 5.0) * 8.0)
 	if hud.visible:
 		clock = minf(clock + delta, 23.0 * 60.0)
 		for p in pickups:
@@ -1035,11 +1119,15 @@ func _process(delta: float) -> void:
 			var dusk := clampf((clock - 17.0 * 60.0) / 180.0, 0.0, 1.0)
 			daylight.color = Color.WHITE.lerp(Color(0.72, 0.62, 0.85), dusk)
 	var spot := _near()
-	action.visible = hud.visible and not spot.is_empty()
+	action.visible = hud.visible and (combat.active or not spot.is_empty())
 	if action.visible:
-		action.text = tr2("open" if spot.id == "chest" else ("enter" if spot.id == "loot" else "talk"))
+		var key: String = spot.get("label", "open" if spot.get("id") == "chest" else ("enter" if spot.get("id") == "loot" else "talk"))
+		action.text = tr2("hit" if combat.active else key)
 	if Input.is_action_just_pressed("act"):
 		if not lines.is_empty():
 			_advance()
 		elif hud.visible:
-			_interact()
+			if combat.active:
+				combat.attack()
+			else:
+				_interact()

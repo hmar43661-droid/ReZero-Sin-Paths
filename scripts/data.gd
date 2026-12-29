@@ -2,6 +2,12 @@ extends RefCounted
 # All on-screen text: [English, Arabic]
 
 const UI := {
+	"arc2_btn": ["Arc 2: The Mansion", "الآرك ٢: القصر"],
+	"arc2_title": ["ARC 2  ·  THE TURBULENT WEEK", "الآرك ٢  ·  الأسبوع المضطرب"],
+	"arc2_done": ["ARC 2 COMPLETE  ·  THE VILLAGE IS SAFE", "خلص الآرك الثاني  ·  القرية بأمان"],
+	"hit": ["Strike", "اضرب"], "clean": ["Clean", "نظف"], "sleep": ["Sleep", "نام"],
+	"a_capital": ["Capital", "العاصمة"], "a_loot": ["Loot House", "بيت المسروقات"], "a_bedroom": ["Guest room", "غرفة الضيوف"], "a_hall": ["Great hall", "الصالة"], "a_dining": ["Dining room", "غرفة الأكل"],
+	"a_library": ["Forbidden library", "المكتبة المحرمة"], "a_garden": ["Garden", "الحديقة"], "a_village": ["Arlam village", "قرية آرلام"], "a_forest": ["Forest", "الغابة"],
 	"new": ["New Game", "لعبة جديدة"], "continue": ["Continue", "استمرار"],
 	"chars": ["Characters", "الشخصيات"], "settings": ["Settings", "الإعدادات"],
 	"language": ["Language", "اللغة"], "lang_name": ["English", "العربية"],
@@ -36,10 +42,27 @@ const GOALS := [
 	["You need help. Walk into the back alley again.", "تحتاج مساعدة. ادخل الزقاق مرة ثانية."],
 	["Reinhard is near. Go and trade for the insignia.", "راينهارد قريب. روح بادل على الشارة."],
 	["Arc 1 complete! Explore the capital.", "خلص الآرك الأول! تجول بالعاصمة."],
+	["Meet your hosts.", "تعرف على أهل الدار."],
+	["Breakfast is waiting in the dining room.", "الريوك جاهز بغرفة الأكل."],
+	["Explore the mansion. One door hides a library.", "تجول بالقصر. ورا باب من الأبواب أكو مكتبة."],
+	["First day of work: clean the six dirty spots in the great hall.", "أول يوم شغل: نظف ست أماكن وسخة بالصالة."],
+	["Emilia is in the garden. Go and talk to her.", "إميليا بالحديقة. روح احجي وياها."],
+	["Ask Beatrice about magic in the library.", "اسأل بياتريس عن السحر بالمكتبة."],
+	["A long day. Go to bed.", "يوم طويل. روح نام."],
+	["Morning... again? Go to the great hall.", "الصبح... مرة ثانية؟ روح للصالة."],
+	["Do your chores, then go to bed.", "خلص شغلك وبعدين روح نام."],
+	["Something is killing you. Ask Beatrice.", "أكو شي يقتلك. اسأل بياتريس."],
+	["Find the source of the curse in Arlam village. Meet the children.", "دور على مصدر اللعنة بقرية آرلام. تعرف على الأطفال."],
+	["You were bitten. Get the curse removed at the library.", "انعضيت. خلي بياتريس تشيل اللعنة بالمكتبة."],
+	["The children are in the forest. Go!", "الأطفال بالغابة. روح!"],
+	["", ""],
+	["Rem went into the forest alone. Find her with Ram.", "ريم راحت للغابة وحدها. دور عليها ويا رام."],
+	["", ""],
+	["Arc 2 complete! Visit everyone.", "خلص الآرك الثاني! زور الكل."],
 ]
 const ARCS := [
 	["Arc 1 · The Capital", "الآرك ١ · العاصمة", ["subaru", "emilia", "puck", "felt", "rom", "elsa", "reinhard", "ton", "chin", "kan"]],
-	["Arc 2 · The Mansion", "الآرك ٢ · القصر", ["ram", "rem", "beatrice", "roswaal"]],
+	["Arc 2 · The Mansion", "الآرك ٢ · القصر", ["ram", "rem", "beatrice", "roswaal", "petra"]],
 	["Arc 3 · Return to the Capital", "الآرك ٣ · الرجوع للعاصمة", ["priscilla", "al", "felix", "julius", "wilhelm", "mimi"]],
 	["Arc 4 · The Sanctuary", "الآرك ٤ · الملاذ", ["garfiel", "echidna", "frederica"]],
 	["Arc 5 · City of Water", "الآرك ٥ · مدينة الماء", ["regulus"]],
@@ -52,6 +75,7 @@ const NAMES := {
 	"priscilla": ["Priscilla", "بريسيلا"], "al": ["Al", "آل"], "felix": ["Felix", "فيليكس"], "julius": ["Julius", "يوليوس"],
 	"wilhelm": ["Wilhelm", "ويلهيلم"], "mimi": ["Mimi", "ميمي"], "garfiel": ["Garfiel", "غارفيل"],
 	"echidna": ["Echidna", "إيكيدنا"], "frederica": ["Frederica", "فريدريكا"], "regulus": ["Regulus", "ريغولوس"],
+	"petra": ["Petra", "بيترا"], "kid": ["Village boy", "ولد من القرية"], "girlkid": ["Village girl", "بنية من القرية"], "villager": ["Villager", "واحد من أهل القرية"], "villagerw": ["Villager", "وحدة من أهل القرية"],
 }
 # Dialogue lines: [speaker, English, Arabic]
 const SCENES := {
@@ -110,7 +134,7 @@ const SCENES := {
 	"elsa_threat": [["stranger", "Such a lively room. I'd love to see what's inside all of you.", "شكد غرفة حيوية. أحب أشوف شكو داخلكم."]],
 	"elsa_threat2": [["elsa", "I hired you to steal it, Felt, not to sell it to someone else.", "وظفتج تبوكيها يا فيلت، مو تبيعيها لغيري."]],
 	"elsa_threat3": [
-		["elsa", "A change of buyer? Then the deal is off... along with your heads.", "المشتري تغير؟ إذن الصفقة انلغت... ورؤوسكم وياها."],
+		["elsa", "A full room. The owner of the insignia too? Then the deal is off... along with your heads.", "الغرفة مليانة. وصاحبة الشارة هم؟ إذن الصفقة انلغت... ورؤوسكم وياها."],
 		["subaru", "Not this time. I've seen your every move.", "مو هالمرة. شايف كل حركاتج."],
 	],
 	"dying1": [
@@ -138,7 +162,8 @@ const SCENES := {
 	],
 	"visit3": [
 		["rom", "Back again? Funny, I feel like I've poured you milk before.", "رجعت؟ غريبة، أحس سبق وصبيتلك حليب."],
-		["felt", "You want the insignia? Show me what you've got.", "تريد الشارة؟ راويني شعندك."],
+		["subaru", "Let's negotiate. I want the insignia, and I didn't come empty-handed.", "خلونا نتفاوض. أريد الشارة، وما إجيت وإيدي فارغة."],
+		["felt", "Then show me what you've got.", "لعد راويني شعندك."],
 	],
 	"deal": [
 		["subaru", "This is a 'metia'. A camera inside freezes a moment in time. Say cheese!", "هذا «ميتيا». بيه كاميرا تجمّد اللحظة. ابتسمي!"],
@@ -163,33 +188,377 @@ const SCENES := {
 		["subaru", "You saved me. A silver-haired girl might need you too, in the slums tonight.", "خلصتني. أكو بنية شعرها فضي يمكن تحتاجك هم، الليلة بالأحياء الفقيرة."],
 		["reinhard", "Then if trouble finds you, shout. I have good ears.", "إذن إذا صارت مشكلة صيح. سمعي قوي."],
 	],
-	"rom_down": [["subaru", "Old man! Hang on!", "عمو! اصمد!"]],
+	"rom_down": [
+		["rom", "Gah...! Run, you little fools...", "آخ...! اهربوا يا زعاطيط..."],
+		["subaru", "Old man! Hang on!", "عمو! اصمد!"],
+	],
 	"emilia_in": [
 		["satella", "I found you, thief. ...And who are you, cutting up people?", "لكيتج يا حرامية. ...وإنتي منو تكصين بالناس؟"],
 		["puck", "Bad luck, lady. My daughter's here, and so am I.", "حظج مو زين. بنتي هنا، وآني وياها."],
 	],
-	"puck_fade": [["puck", "It's past my bedtime... Don't let anything happen to her.", "فات وقت نومي... لا تخلي شي يصيرلها."]],
+	"puck_fade": [
+		["puck", "The sun's down... I have to go back into my stone.", "غربت الشمس... لازم أرجع لحجرتي."],
+		["puck", "Don't let anything happen to her.", "لا تخلي شي يصيرلها."],
+	],
 	"rein_in": [
-		["subaru", "REINHARD!", "راينهارد!"],
-		["reinhard", "You called, so I came. The Bowel Hunter, I presume.", "صحت وإجيت. صائدة الأحشاء، مو؟"],
-		["reinhard", "Felt, get behind me. This won't take long.", "فيلت، صيري وراي. ما تطول."],
+		["", "The roof bursts open. A young man with hair like fire lands between them.", "السقف ينفجر. شاب شعره مثل النار ينزل بيناتهم."],
+		["reinhard", "Reinhard van Astrea. A girl asked me for help, so here I am.", "راينهارد فان أستريا. بنية طلبت مني مساعدة، وهاي إجيت."],
+		["reinhard", "Black clothes, curved blades... You're a dangerous one.", "ملابس سودا وسكاكين عوجة... إنتي خطرة."],
+		["elsa", "Elsa Granhiert. They call me the Bowel Hunter.", "إلسا غرانهييرت. يسموني صائدة الأحشاء."],
 	],
 	"rein_sword": [["reinhard", "An old sword will have to do. Witness the line of the Sword Saint.", "سيف عتيق يكفي. شوفي نسل قديس السيف."]],
 	"calm": [
-		["subaru", "Is it... over? We actually made it past sunset.", "خلصت...؟ صدك عبرنا المغرب."],
-		["satella", "You really found it. Why go so far for a stranger?", "صدك لكيتها. ليش تتعب هالكد لوحدة ما تعرفها؟"],
+		["subaru", "Is it... over? We actually made it.", "خلصت...؟ صدك عبرناها."],
+		["satella", "You really came this far. Why, for a stranger?", "وصلت لحد هنا صدك. ليش، لوحدة ما تعرفها؟"],
 		["elsa", "Not... yet.", "بعد... ما خلصت."],
 	],
 	"name": [
-		["satella", "Don't move! Why did you jump in front of me?", "لا تتحرك! ليش ذبيت نفسك كدامي؟"],
-		["subaru", "You can pay me back with one thing... your real name.", "ردي الدين بشغلة وحدة... اسمج الحقيقي."],
-		["emilia", "...Emilia. Just Emilia. Thank you, Subaru.", "...إميليا. إميليا وبس. شكراً سوبارو."],
-		["subaru", "Emilia... That was worth every single loop.", "إميليا... تستاهل كل دورة."],
+		["satella", "Don't move! You took that blade for me... Tell me your real name.", "لا تتحرك! أخذت الضربة بدالي... كلي اسمك الحقيقي."],
+		["subaru", "Natsuki Subaru. Broke, lost, and very glad you're safe.", "ناتسوكي سوبارو. مفلس وضايع، وفرحان كلش إنج سالمة."],
+		["emilia", "Then I should be honest too. I am not Satella. My name is Emilia.", "لعد لازم أكون صادقة هم. آني مو ساتيلا. اسمي إميليا."],
+		["emilia", "Just Emilia. Thank you, Subaru.", "إميليا وبس. شكراً سوبارو."],
+		["subaru", "Emilia... That was worth every single loop.", "إميليا... تستاهلين كل دورة."],
 	],
-	"end": [["", "ARC 1 COMPLETE. The mansion awaits in Arc 2.", "خلص الآرك الأول. القصر ينتظرك بالآرك الثاني."]],
+	"end": [
+		["", "END OF ARC 1. Emilia has her insignia, and you are carried to the mansion of Roswaal L. Mathers.", "نهاية الآرك الأول. الشارة رجعت لإميليا، وانت ينقلوك لقصر روزوال إل ماذرز."],
+	],
 	"reinhard": [["reinhard", "The capital is calm today. Walk with care all the same.", "العاصمة هادئة اليوم. بس دير بالك."]],
 	"after": [["emilia", "Come by the mansion soon. Lord Roswaal will want to meet you.", "مرّ على القصر قريباً. اللورد روزوال يريد يشوفك."]],
 	"locked_door": [["", "The door is shut. There's no reason to go in yet.", "الباب مقفول. بعد ماكو سبب تدخل."]],
+	"appraise": [
+		["rom", "Let me look closer... No mana, no tricks, and I've never seen its like.", "خليني أدقق... لا بيها مانا ولا حيلة، وما شايف مثلها بحياتي."],
+		["rom", "It's real, Felt. A metia like this would fetch twenty holy coins.", "أصلية يا فيلت. ميتيا مثل هاي تسوى عشرين عملة مقدسة."],
+	],
+	"hesitate": [
+		["felt", "Tempting. But my client hasn't made her offer yet.", "مغري. بس الزبونة بعد ما قدمت عرضها."],
+		["subaru", "Don't wait for her. Trust me, you don't want to.", "لا تنتظريها. صدكيني ما تريدين."],
+		["felt", "I wait. Then I pick the better price.", "أنتظر. وبعدها أختار السعر الأحسن."],
+	],
+	"emilia_wants": [
+		["satella", "Found you. Please give my insignia back.", "لكيتج. رجعيلي شارتي رجاءً."],
+		["felt", "You followed me all the way here?!", "لحكتيني لحد هنا؟!"],
+	],
+	"worry": [
+		["subaru", "She wasn't supposed to be here yet... If she is, then everything changes.", "المفروض ما تكون هنا هسه... إذا هي هنا، لعد كلشي يتغير."],
+	],
+	"puck_in": [
+		["puck", "Bad luck, lady. My daughter's here, and so am I.", "حظج مو زين. بنتي هنا، وآني وياها."],
+		["satella", "Puck, keep her away from them!", "باك، ابعدها عنهم!"],
+	],
+	"alone": [
+		["satella", "I'll hold her myself. Keep those two safe!", "آني أوكفها وحدي. انت احمي الاثنين!"],
+		["subaru", "Felt, behind me. Old man, stay with us!", "فيلت، وراي. عمو، خليك ويانا!"],
+	],
+	"flee": [
+		["satella", "Felt! Run and bring help. Now!", "فيلت! اركضي وجيبي مساعدة. هسه!"],
+		["felt", "And leave the old man?!", "وأعوف العجوز؟!"],
+		["subaru", "You're the fastest one here. Go!", "إنتي أسرع وحدة بينا. روحي!"],
+	],
+	"cornered": [
+		["elsa", "Just the two of you now. Where shall I begin?", "بقيتوا اثنين بس. منين أبدي؟"],
+		["satella", "...You'll begin with me.", "...تبدين بيّه آني."],
+	],
+	"heal": [
+		["satella", "Hold still, sir. I'll heal you.", "لا تتحرك يا عم. راح أعالجك."],
+		["rom", "Hmph... a half-elf, mending an old thief...", "همم... نص إلف تعالج حرامي عجوز..."],
+	],
+	"give_back": [
+		["felt", "...Here. It's yours. You saved the old man, so we're even.", "...تفضلي. إلج. خلصتوا العجوز، يعني صرنا متعادلين."],
+		["emilia", "Thank you, Felt.", "شكراً فيلت."],
+	],
+	"glow": [
+		["reinhard", "Wait. In your hand, that jewel is shining.", "لحظة. الجوهرة دا تلمع بإيدج إنتي."],
+		["felt", "So? It's a shiny thing.", "وشبيها؟ شي يلمع."],
+		["reinhard", "I meant to let you go. Now I can't. Forgive me, you're coming with me.", "جنت ناوي أخليج تروحين. هسه ما أگدر. سامحيني، تجين وياي."],
+		["felt", "Hey! Put me down!", "هيه! نزلني!"],
+	],
+	"warn": [
+		["reinhard", "Lady Emilia, your quiet days may be ending. What comes next will not be gentle.", "سيدتي إميليا، أيامج الهادئة يمكن توشك تخلص. الجاي مو سهل."],
+		["emilia", "...I understand.", "...فاهمة."],
+	],
+	"collapse": [
+		["subaru", "Emilia... did the room just... tilt?", "إميليا... الغرفة... مالت؟"],
+		["emilia", "Subaru! Stay with me!", "سوبارو! خليك وياي!"],
+		["", "Elsa has slipped away into the night. Your eyes close.", "إلسا اختفت بظلمة الليل. وعيونك تغمض."],
+	],
+	"wake_mansion": [
+		["subaru", "A ceiling I don't know... and a bed softer than my whole life.", "سكف ما أعرفه... وفراش أنعم من حياتي كلها."],
+		["rem", "Sister, sister. Our guest has woken up.", "أختي، أختي. ضيفنا كعد."],
+		["ram", "Rem, Rem. He woke up looking very silly.", "ريم، ريم. كعد وشكله كلش غبي."],
+	],
+	"maids_meet": [
+		["subaru", "Twin maids! Blue and pink! This world finally gets something right.", "خادمتين توأم! زرقة ووردية! أخيراً هالعالم سوا شي صح."],
+		["rem", "I am Rem. We serve this mansion.", "آني ريم. نشتغل بهالقصر."],
+		["ram", "Ram. You were brought here bleeding. You're welcome.", "رام. جابوك هنا تنزف. ماكو داعي تشكرنا."],
+		["rem", "Breakfast is served in the dining room. The master is waiting.", "الريوك جاهز بغرفة الأكل. السيد ينتظرك."],
+	],
+	"breakfast": [
+		["roswaal", "Welcome, welcome! I am Roswaal L. Mathers, master of this house.", "أهلاً وسهلاً! آني روزوال إل ماذرز، صاحب هالبيت."],
+		["emilia", "Subaru! How is your wound?", "سوبارو! شلون جرحك؟"],
+		["subaru", "Emilia?! You live here?", "إميليا؟! إنتي تعيشين هنا؟"],
+		["roswaal", "She is under my protection. And you saved her. Name your reward.", "هي بحمايتي. وانت خلصتها. اطلب مكافأتك."],
+		["puck", "Careful what you ask for, kid.", "دير بالك شتطلب يا ولد."],
+	],
+	"hired": [
+		["subaru", "Give me a job. I'll work as a servant for a bed and meals.", "انطيني شغل. أشتغل خادم مقابل النوم والأكل."],
+		["roswaal", "How modest! Done. Rem and Ram will teach you the rules.", "شكد متواضع! تم. ريم ورام يعلمونك القواعد."],
+		["ram", "Rule one: don't make my work harder.", "القاعدة الأولى: لا تصعب شغلي."],
+		["emilia", "The mansion is big. Don't get lost.", "القصر چبير. لا تضيع."],
+	],
+	"beatrice_meet": [
+		["beatrice", "Who let you in? This library is not for loud people, I suppose.", "منو دخلك؟ هالمكتبة مو للمزعجين، على ما أظن."],
+		["subaru", "A tiny librarian with drill hair.", "أمينة مكتبة زغيرونة وشعرها لفايف."],
+		["beatrice", "I am Beatrice, keeper of the forbidden library. Out!", "آني بياتريس، حارسة المكتبة المحرمة. اطلع!"],
+	],
+	"beatrice_push": [
+		["subaru", "Oof... what did she just do to me?", "آخ... شسوت بيّه هسه؟"],
+		["beatrice", "I only took a little mana. You'll live, I suppose.", "أخذت شوية مانا بس. ما راح تموت، على ما أظن."],
+		["", "Time to start your first day of work in the great hall.", "حان وقت أول يوم شغل بالصالة."],
+	],
+	"chores_half": [
+		["ram", "You sweep like someone who has never seen a broom.", "تكنس مثل واحد بحياته ما شايف مكنسة."],
+		["rem", "Sister is right. But he is trying.", "أختي محقة. بس دا يحاول."],
+	],
+	"chores_done": [
+		["rem", "The hall is clean. Well done, Subaru.", "الصالة نظيفة. عاشت إيدك سوبارو."],
+		["ram", "Acceptable. For a first day.", "مقبول. لأول يوم."],
+		["rem", "Lady Emilia is in the garden, if you want some air.", "الآنسة إميليا بالحديقة، إذا تريد تشم هوا."],
+	],
+	"chores_second": [
+		["subaru", "Done, and I already knew where every stain was.", "خلصت، وجنت أعرف وين كل وسخة أصلاً."],
+		["ram", "...You knew where to look. Strange.", "...تعرف وين تدور. غريبة."],
+		["subaru", "Bed. Tonight I find out what comes for me.", "للفراش. الليلة أعرف شنو اللي يجيني."],
+	],
+	"garden_talk": [
+		["emilia", "Every morning I talk with the lesser spirits here.", "كل صبح أسولف ويا الأرواح الزغار هنا."],
+		["subaru", "Mind if I sit and watch? I promise to be only a little annoying.", "أگدر أكعد وأتفرج؟ أوعدج أكون مزعج شوية بس."],
+		["emilia", "You're strange, Subaru. But it's nice to have someone to talk to.", "انت غريب يا سوبارو. بس حلو يكون أكو واحد أسولف وياه."],
+		["puck", "She doesn't say that to many people.", "ما تكول هالحجي لهواي ناس."],
+		["subaru", "This world has real magic. I want to understand it.", "هالعالم بيه سحر حقيقي. أريد أفهمه."],
+		["emilia", "Then ask Beatrice. She knows more than any of us.", "لعد اسأل بياتريس. تعرف أكثر من الكل."],
+	],
+	"magic": [
+		["subaru", "Teach me magic, great librarian.", "علميني السحر يا أمينة المكتبة العظيمة."],
+		["beatrice", "Mana flows through a gate inside each person. Fire, water, wind, earth... and more.", "المانا تمشي من بوابة داخل كل شخص. نار، مي، هوا، تراب... وغيرها."],
+		["puck", "Let me peek at yours. Hmm! Yours is shadow. And very small.", "خليني أشوف بوابتك. همم! مالتك ظل. وزغيرة كلش."],
+	],
+	"magic_after": [
+		["subaru", "A tiny shadow gate. No hero's power after all...", "بوابة ظل زغيرونة. طلع ماكو قوة أبطال..."],
+		["beatrice", "Small gates break when forced. Remember that, I suppose.", "البوابات الزغيرة تنكسر إذا ضغطت عليها. تذكر هذا، على ما أظن."],
+		["subaru", "And why do I feel so heavy today? ...Bed.", "وليش حاس جسمي ثقيل اليوم؟ ...للفراش."],
+	],
+	"night_one": [
+		["subaru", "Tomorrow I promised Emilia a walk. Best week of my life.", "باچر واعدت إميليا بتمشاية. أحلى أسبوع بحياتي."],
+		["", "Deep in the night a chill runs through your body.", "بنص الليل برد غريب يمشي بجسمك."],
+	],
+	"night_one_die": [
+		["subaru", "I can't... breathe. My strength is... draining away...", "ما أگدر... أتنفس. قوتي دا... تروح..."],
+		["", "Something unseen takes your life while you sleep.", "شي ما تشوفه ياخذ حياتك وانت نايم."],
+	],
+	"again_mansion": [
+		["subaru", "The same morning. I died in my sleep... why?", "نفس الصبح. متت وآني نايم... ليش؟"],
+		["subaru", "I have to act the same and watch everyone closely.", "لازم أتصرف طبيعي وأراقب الكل زين."],
+	],
+	"second_morning": [
+		["rem", "Good morning. Shall we begin your training?", "صباح الخير. نبدي تدريبك؟"],
+		["subaru", "You told me that already... I mean, sure!", "هذا كلتيه من قبل... قصدي، أكيد!"],
+		["rem", "...There is a strange smell on you. The smell of the Witch.", "...أكو ريحة غريبة عليك. ريحة الساحرة."],
+		["ram", "Rem. Not now.", "ريم. مو هسه."],
+		["subaru", "Why is she looking at me like that? Last time she smiled.", "ليش دا تباوعلي هيج؟ المرة الفاتت ابتسمت."],
+	],
+	"night_two": [
+		["subaru", "This time I won't sleep. Whoever it is, I'll see them.", "هالمرة ما أنام. منو ما يكون، لازم أشوفه."],
+	],
+	"chain_sound": [
+		["", "Metal drags across the floor outside. A chain.", "صوت حديد ينسحب ورا الباب. زنجيل."],
+		["subaru", "That's not a curse walking...", "هاي مو لعنة دا تمشي..."],
+	],
+	"rem_night": [
+		["subaru", "Rem? What's that thing in your hands?", "ريم؟ شنو هذا اللي بإيدج؟"],
+		["rem", "You carry the Witch's smell. I will not let you near my sister.", "شايل ريحة الساحرة. ما أخليك تقرب من أختي."],
+	],
+	"die_two": [
+		["subaru", "Rem... why... I thought we were friends...", "ريم... ليش... جنت أحسبنا أصدقاء..."],
+		["ram", "...Rem.", "...ريم."],
+	],
+	"again_three": [
+		["subaru", "Rem killed me. But she wasn't the first killer. Something drained me before.", "ريم قتلتني. بس مو هي أول قاتل. قبلها أكو شي مص قوتي."],
+		["subaru", "Rem and Ram are tied to this. And a curse is too. Beatrice will know.", "ريم ورام إلهم علاقة. ولعنة هم. بياتريس أكيد تعرف."],
+	],
+	"curse": [
+		["beatrice", "You smell of the Witch, and you ask about curses? How bold.", "ريحتك ريحة الساحرة، وتسأل عن اللعنات؟ شكد جريء."],
+		["subaru", "Someone drains people in their sleep. How would they do it?", "أكو واحد يمص قوة الناس وهمه نايمين. شلون يسويها؟"],
+		["beatrice", "A shaman must touch the victim to place a curse. No touch, no curse.", "المشعوذ لازم يلمس الضحية حتى يخلي اللعنة. ماكو لمسة ماكو لعنة."],
+		["subaru", "Who touched me... I went to the village that day. Arlam!", "منو لمسني... بذاك اليوم رحت للقرية. آرلام!"],
+	],
+	"petra_meet": [
+		["petra", "Are you the new servant at the mansion? I'm Petra!", "إنت الخادم الجديد بالقصر؟ آني بيترا!"],
+		["subaru", "Natsuki Subaru, professional floor sweeper. Want to learn a morning exercise?", "ناتسوكي سوبارو، كنّاس محترف. تريدين تتعلمين رياضة الصبح؟"],
+		["petra", "Yes! Teach everyone!", "إي! علم الكل!"],
+	],
+	"petra_idle": [
+		["petra", "Come and play with us again, Subaru!", "تعال العب ويانا مرة لخ يا سوبارو!"],
+	],
+	"kid_boy": [
+		["kid", "You've got weird clothes! Race me!", "ملابسك غريبة! تعال نتسابق!"],
+		["subaru", "I'll let you win. Probably.", "راح أخليك تفوز. يمكن."],
+	],
+	"kid_girl": [
+		["girlkid", "We found a puppy near the forest! It's so cute.", "لكينا جرو يم الغابة! كلش حلو."],
+		["subaru", "Near the forest...?", "يم الغابة...؟"],
+	],
+	"kid_idle": [
+		["kid", "Subaru! Subaru! Do the exercise again!", "سوبارو! سوبارو! سوّي الرياضة مرة لخ!"],
+	],
+	"villager_man": [
+		["villager", "The barrier stones keep the forest beasts out. Mostly.", "أحجار الحاجز تمنع وحوش الغابة. بأغلب الأحيان."],
+	],
+	"villager_woman": [
+		["villagerw", "The mansion maids buy from us. Such hard-working girls.", "خادمات القصر يشترن منا. بنات شغيلات."],
+	],
+	"rem_idle": [
+		["rem", "Please do your work carefully.", "رجاءً سوّي شغلك بانتباه."],
+	],
+	"ram_idle": [
+		["ram", "If you have time to talk, you have time to clean.", "إذا عندك وقت تسولف، عندك وقت تنظف."],
+	],
+	"beatrice_idle": [
+		["beatrice", "Close the door on your way out, I suppose.", "سد الباب وراك وانت طالع، على ما أظن."],
+	],
+	"roswaal_idle": [
+		["roswaal", "Settling in well? Splendid!", "مرتاح بالشغل؟ ممتاز!"],
+	],
+	"emilia_idle": [
+		["emilia", "Don't work too hard, Subaru.", "لا تتعب نفسك هواي يا سوبارو."],
+	],
+	"not_yet": [
+		["subaru", "No reason to go there yet.", "بعد ماكو سبب أروح لهناك."],
+	],
+	"work_first": [
+		["subaru", "Ram will kill me first if I skip my chores.", "رام تقتلني قبل أي أحد إذا عفت الشغل."],
+	],
+	"not_tired": [
+		["subaru", "Not sleepy yet.", "بعد ما بيّه نوم."],
+	],
+	"puppy_comes": [
+		["petra", "Look! Here's the puppy!", "شوف! هذا الجرو!"],
+		["subaru", "Aw, come here, little guy.", "هلا بيك يا زغيرون، تعال."],
+	],
+	"puppy_bite": [
+		["subaru", "Ow! It bit me!", "آخ! عضني!"],
+		["petra", "It's never done that before...", "أبد ما مسويها قبل..."],
+		["subaru", "A bite. A touch... That's how the curse gets in! Back to Beatrice!", "عضة. يعني لمسة... هيج تدخل اللعنة! لازم أرجع لبياتريس!"],
+	],
+	"lift": [
+		["beatrice", "A mabeast's curse. Its bite is the mark. Hold still.", "لعنة ميابيست. العضة هي العلامة. لا تتحرك."],
+		["beatrice", "Once it wakes, it eats your mana from far away.", "من تصحى اللعنة، تاكل المانا مالتك من بعيد."],
+	],
+	"lifted": [
+		["beatrice", "Done. It was not yet active. You were lucky, I suppose.", "خلص. بعدها ما مفعلة. طلعت محظوظ، على ما أظن."],
+		["subaru", "That puppy was no puppy. It was a mabeast.", "هذاك مو جرو. طلع ميابيست."],
+	],
+	"kids_missing": [
+		["ram", "The barrier is broken. The village children are gone.", "الحاجز مكسور. وأطفال القرية مختفين."],
+		["subaru", "They were playing with that thing. I'm going.", "جانوا يلعبون ويا ذاك الشي. آني رايح."],
+		["ram", "You can't even hold a sword.", "انت حتى سيف ما تعرف تمسك."],
+		["subaru", "Then I'll hold a stick.", "لعد أمسك عصا."],
+	],
+	"found_kids": [
+		["petra", "Subaru... I'm scared...", "سوبارو... خايفة..."],
+		["subaru", "I've got you. Stay behind me, all of you.", "آني هنا. ابقوا كلكم وراي."],
+		["", "Red eyes open between the trees. Tap Strike to fight!", "عيون حمرا تنفتح بين الشجر. اضغط «اضرب» وقاتل!"],
+	],
+	"retry_hunt": [
+		["subaru", "Again. I know where they come from now. Keep moving!", "مرة لخ. هسه أعرف منين يطلعون. ما أوكف!"],
+	],
+	"kids_safe": [
+		["subaru", "Run to the village. Don't look back!", "اركضوا للقرية. لا تلتفتون!"],
+		["petra", "Come back safe!", "ارجع سالم!"],
+	],
+	"rem_joins": [
+		["rem", "You went alone, with no strength at all. Why?", "رحت وحدك وانت ما عندك أي قوة. ليش؟"],
+		["subaru", "Because they're kids. Watch out, more are coming!", "لأنهم أطفال. انتبهي، دا يجون بعد!"],
+		["rem", "Stay close to me.", "ابقى قريب مني."],
+	],
+	"retry_rem": [
+		["subaru", "Stay near Rem and pick off the weak ones.", "أبقى يم ريم وأصيد الضعاف."],
+	],
+	"beast_death": [
+		["subaru", "Teeth... everywhere... Not like this...", "سنون... بكل مكان... مو هيج..."],
+	],
+	"rem_rage": [
+		["", "Rem's forehead splits with light. A horn. She laughs as the air turns cold.", "ضوء يطلع من كصة ريم. قرن. تضحك والهوا يصير بارد."],
+		["subaru", "Rem... that's your true strength?", "ريم... هاي قوتج الحقيقية؟"],
+		["rem", "Mabeasts... Witch... all of them!", "وحوش... ساحرة... كلهم!"],
+	],
+	"protect_rem": [
+		["subaru", "She can't see the ones behind her! REM!", "ما دا تشوف اللي وراها! ريم!"],
+	],
+	"bitten": [
+		["rem", "Why... would you shield me?", "ليش... تحميني؟"],
+		["subaru", "Don't ask hard questions... right now...", "لا تسأليني أسئلة صعبة... هسه..."],
+	],
+	"after_bites": [
+		["beatrice", "So many bites. So many curses layered together. I cannot remove them all.", "عضات هواية. ولعنات فوك بعضها. ما أگدر أشيلها كلها."],
+		["subaru", "Then how long?", "لعد شكد بقالي؟"],
+		["beatrice", "Kill the beasts that hold the curses before they wake, I suppose.", "اقتل الوحوش صاحبة اللعنات قبل ما تفعّلها، على ما أظن."],
+		["ram", "Rem has gone into the forest alone to do exactly that.", "ريم راحت للغابة وحدها حتى تسوي هذا بالضبط."],
+		["ram", "Before you follow her, you should know about us.", "قبل ما تلحكها، لازم تعرف عنا."],
+	],
+	"go_back": [
+		["subaru", "She thinks she has to pay for it all by herself. Let's bring her home.", "تحسب لازم تدفع ثمن كلشي وحدها. خل نرجعها للبيت."],
+		["ram", "...Then walk. I'll lead.", "...لعد امشي. آني أدليك."],
+	],
+	"search_rem": [
+		["ram", "I can see through the eyes of the forest. She's close.", "أشوف من خلال عيون الغابة. هي قريبة."],
+		["subaru", "And these things smell me from far away. So let them come to me!", "وهالوحوش تشم ريحتي من بعيد. خليهم يجون عليّه!"],
+	],
+	"retry_last": [
+		["subaru", "I'm the bait. Keep them on me and keep swinging.", "آني الطعم. أخليهم عليّه وأضل أضرب."],
+	],
+	"ram_wind": [
+		["ram", "Good bait. Now get down.", "طعم زين. هسه انزل جوه."],
+	],
+	"rem_wild": [
+		["subaru", "Rem! The horn has taken over. She doesn't know us.", "ريم! القرن سيطر عليها. ما دا تعرفنا."],
+		["ram", "A blow to the horn will bring her back.", "ضربة على القرن ترجعها."],
+	],
+	"call_fail": [
+		["subaru", "Rem! It's me! It's Subaru!", "ريم! هذا آني! سوبارو!"],
+		["", "Words don't reach her. Only one thing will.", "الحجي ما يوصلها. بقى شي واحد بس."],
+	],
+	"horn_hit": [
+		["subaru", "Sorry, this'll sting!", "آسف، هاي تأذي شوية!"],
+		["rem", "Subaru...? Why did you come? I should have been the one to lose my horn.", "سوبارو...؟ ليش إجيت؟ آني اللي المفروض أخسر قرني."],
+		["rem", "Sister was the gifted one. I only ever took her place.", "أختي هي الموهوبة. آني بس أخذت مكانها."],
+	],
+	"persuaded": [
+		["subaru", "Ram is Ram. You are you. I met a girl who works hardest in that whole house.", "رام هي رام، وإنتي إنتي. آني عرفت بنية أكثر وحدة تتعب بذاك البيت."],
+		["subaru", "You're not a lesser copy of anyone. Stop paying a debt nobody is asking for.", "مو نسخة أقل من أحد. لا تدفعين دين محد يطالبج بيه."],
+		["rem", "...No one has ever said that to me.", "...محد كالي هالحجي قبل."],
+	],
+	"surrounded": [
+		["ram", "There are too many. I'm nearly out of mana.", "هواية كلش. المانا مالتي دا تخلص."],
+		["subaru", "Hold on. Just a little longer!", "اصمدوا. بعد شوية بس!"],
+	],
+	"roswaal_arrives": [
+		["roswaal", "My, my. You've had quite the evening without me.", "يا سلام. سويتوا سهرة قوية من دوني."],
+		["roswaal", "Allow the master of the house to tidy up.", "اسمحوا لصاحب البيت ينظف المكان."],
+	],
+	"forest_end": [
+		["", "Fire rains over the forest, and the last of the pack is gone. The curses die with them.", "نار تنزل على الغابة، وتخلص آخر الوحوش. واللعنات تموت وياها."],
+		["subaru", "It's... really over this time.", "خلصت... صدك هالمرة."],
+	],
+	"rem_morning": [
+		["rem", "Good morning, Subaru. You slept a long time.", "صباح الخير سوبارو. نمت هواي."],
+		["subaru", "Morning. A new one. The best kind.", "صباح النور. صبح جديد. أحلى نوع."],
+		["rem", "I doubted you, and you still came for me. From now on, I trust you.", "شكيت بيك، ومع هذا إجيت علمودي. من اليوم أثق بيك."],
+	],
+	"emilia_morning": [
+		["emilia", "The whole village is asking about you. Petra made you flowers.", "القرية كلها تسأل عنك. وبيترا سوتلك ورد."],
+		["emilia", "You're reckless, you know that? ...Thank you, Subaru.", "انت متهور، تدري؟ ...شكراً سوبارو."],
+		["subaru", "Worth it. All of it.", "تستاهل. كلها."],
+	],
 }
 # Faces for particular lines: scene -> line number -> mood
 const MOODS := {
@@ -197,14 +566,88 @@ const MOODS := {
 	"thugs": {0: "happy", 1: "angry", 2: "happy", 3: "happy"}, "stop": {0: "angry"},
 	"meet": {0: "worried", 1: "happy", 2: "neutral", 3: "happy", 4: "embarrassed"},
 	"vendor": {2: "neutral"}, "vendor_again": {1: "confused", 3: "shocked", 4: "worried"},
-	"visit1": {0: "surprised", 2: "happy", 3: "angry"}, "elsa_threat": {0: "happy"}, "elsa_threat2": {0: "happy"}, "elsa_threat3": {0: "happy", 1: "angry"},
+	"visit1": {0: "surprised", 2: "happy", 3: "angry"}, "elsa_threat": {0: "happy"}, "elsa_threat2": {0: "happy"}, 
 	"dying1": {0: "sad"}, "dying2": {0: "sad"}, "again": {1: "confused"}, "again2": {0: "worried", 1: "angry"},
-	"rom2": {0: "surprised", 1: "neutral", 2: "surprised"}, "felt2": {0: "happy", 2: "angry"}, "visit3": {0: "confused", 1: "happy"},
+	"rom2": {0: "surprised", 1: "neutral", 2: "surprised"}, "felt2": {0: "happy", 2: "angry"}, 
 	"deal": {0: "happy", 1: "shocked", 2: "surprised", 3: "happy"}, "grab": {0: "angry"}, "nophone": {0: "confused"},
 	"thugs_again": {0: "angry", 1: "happy", 2: "shocked"}, "stabbed": {0: "sad"}, "guards": {0: "shocked"},
-	"rein_alley": {0: "neutral", 1: "shocked"}, "rein_after": {0: "happy", 1: "happy"}, "rom_down": {0: "shocked"},
-	"emilia_in": {0: "angry"}, "puck_fade": {}, "rein_in": {0: "shocked", 1: "happy", 2: "angry"},
-	"calm": {0: "surprised", 1: "surprised"}, "name": {0: "worried", 1: "happy", 2: "happy", 3: "happy"}, "after": {0: "happy"},
+	"rein_alley": {0: "neutral", 1: "shocked"}, "rein_after": {0: "happy", 1: "happy"}, 
+	"emilia_in": {0: "angry"}, 
+	"after": {0: "happy"},
+	"visit3": {0: "confused", 1: "happy", 2: "happy"},
+	"appraise": {0: "surprised", 1: "happy"},
+	"hesitate": {0: "neutral", 1: "worried", 2: "happy"},
+	"emilia_wants": {0: "angry", 1: "shocked"},
+	"worry": {0: "worried"},
+	"elsa_threat3": {0: "happy", 1: "angry"},
+	"puck_in": {0: "angry", 1: "angry"},
+	"puck_fade": {0: "sad", 1: "sad"},
+	"alone": {0: "angry", 1: "worried"},
+	"rom_down": {0: "sad", 1: "shocked"},
+	"flee": {0: "worried", 1: "shocked", 2: "angry"},
+	"cornered": {0: "happy", 1: "angry"},
+	"rein_in": {1: "neutral", 2: "angry", 3: "happy"},
+	"heal": {0: "worried", 1: "sad"},
+	"calm": {0: "surprised", 1: "surprised", 2: "angry"},
+	"name": {0: "worried", 1: "happy", 2: "embarrassed", 3: "happy", 4: "happy"},
+	"give_back": {0: "embarrassed", 1: "happy"},
+	"glow": {0: "shocked", 1: "confused", 2: "neutral", 3: "angry"},
+	"warn": {0: "neutral", 1: "worried"},
+	"collapse": {0: "sad", 1: "shocked"},
+	"wake_mansion": {0: "confused"},
+	"maids_meet": {0: "happy"},
+	"breakfast": {0: "happy", 1: "worried", 2: "surprised", 3: "happy", 4: "happy"},
+	"hired": {0: "happy", 1: "happy", 3: "happy"},
+	"beatrice_meet": {1: "happy"},
+	"beatrice_push": {0: "shocked"},
+	"chores_done": {0: "happy"},
+	"chores_second": {0: "neutral", 1: "confused", 2: "worried"},
+	"garden_talk": {0: "happy", 1: "happy", 2: "embarrassed", 3: "happy", 4: "happy"},
+	"magic": {0: "happy", 2: "happy"},
+	"magic_after": {0: "sad", 2: "worried"},
+	"night_one": {0: "happy"},
+	"night_one_die": {0: "shocked"},
+	"again_mansion": {0: "shocked", 1: "worried"},
+	"second_morning": {1: "worried", 2: "angry", 4: "confused"},
+	"night_two": {0: "angry"},
+	"chain_sound": {1: "shocked"},
+	"rem_night": {0: "shocked", 1: "angry"},
+	"die_two": {0: "sad", 1: "sad"},
+	"again_three": {0: "worried", 1: "angry"},
+	"curse": {1: "worried", 3: "surprised"},
+	"petra_meet": {0: "happy", 1: "happy", 2: "happy"},
+	"petra_idle": {0: "happy"},
+	"kid_boy": {1: "happy"},
+	"kid_girl": {1: "confused"},
+	"roswaal_idle": {0: "happy"},
+	"emilia_idle": {0: "happy"},
+	"work_first": {0: "worried"},
+	"puppy_comes": {0: "happy", 1: "happy"},
+	"puppy_bite": {0: "shocked", 1: "worried", 2: "shocked"},
+	"lifted": {1: "worried"},
+	"kids_missing": {1: "angry", 3: "angry"},
+	"found_kids": {0: "sad", 1: "angry"},
+	"retry_hunt": {0: "angry"},
+	"kids_safe": {0: "worried", 1: "sad"},
+	"rem_joins": {0: "confused", 1: "angry", 2: "angry"},
+	"retry_rem": {0: "angry"},
+	"beast_death": {0: "sad"},
+	"rem_rage": {1: "shocked", 2: "angry"},
+	"protect_rem": {0: "shocked"},
+	"bitten": {0: "surprised", 1: "sad"},
+	"after_bites": {1: "worried", 3: "worried", 4: "sad"},
+	"go_back": {0: "angry"},
+	"search_rem": {1: "angry"},
+	"retry_last": {0: "angry"},
+	"rem_wild": {0: "shocked", 1: "worried"},
+	"call_fail": {0: "worried"},
+	"horn_hit": {0: "angry", 1: "sad", 2: "sad"},
+	"persuaded": {0: "happy", 1: "angry", 2: "surprised"},
+	"surrounded": {0: "worried", 1: "angry"},
+	"roswaal_arrives": {0: "happy", 1: "happy"},
+	"forest_end": {1: "happy"},
+	"rem_morning": {0: "happy", 1: "happy", 2: "happy"},
+	"emilia_morning": {0: "happy", 1: "embarrassed", 2: "happy"},
 }
 # Text of the opening cinematic
 const OPENING := [
@@ -218,4 +661,17 @@ const CHOICES := {
 	"trade": [["Offer your phone", "اعرض موبايلك"], ["Snatch the insignia", "اخطف الشارة"]],
 	"visit1": [["Stand in front of her", "وكف كدامها"], ["Hide behind the barrels", "اختل ورا البراميل"]],
 	"visit2": [["Let Rom handle it", "عوفها على روم"], ["Protect Felt", "احمي فيلت"]],
+	"work": [["Ask to work as a servant", "اطلب تشتغل خادم"]],
+	"night": [["Run for the hall", "اركض للصالة"], ["Stand your ground", "اثبت بمكانك"]],
+	"horn": [["Strike her horn", "اضرب قرنها"], ["Call her name", "ناديها باسمها"]],
+	"persuade": [["\"You are not less than your sister\"", "«إنتي مو أقل من أختج»"]],
 }
+
+# The childhood of Rem and Ram
+const PAST := [
+	["Long ago, in a village of the oni, twin sisters were born.", "قبل زمان، بقرية الأوني، انولدن أختين توأم."],
+	["Ram had a mighty horn and was the pride of the clan. Rem stood in her shadow.", "رام جان عدها قرن قوي وفخر العشيرة. وريم بظلها."],
+	["One night the village was attacked and set on fire.", "وبليلة انهجمت القرية وانحرقت."],
+	["Ram's horn was cut off before her sister's eyes. For an instant Rem felt relief... and never forgave herself.", "انكص قرن رام كدام عيون أختها. وبلحظة ريم حست براحة... وما سامحت نفسها أبد."],
+	["Since then Rem has tried to be everything Ram could have been.", "ومن ذاك اليوم تحاول ريم تصير كلشي جان ممكن رام تصيره."],
+]

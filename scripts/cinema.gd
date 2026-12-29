@@ -27,7 +27,7 @@ func walk(node: Node2D, to: Vector2, speed := 190.0) -> void:
 	tw.tween_property(node, "position", to, d.length() / speed)
 	await tw.finished
 	if is_instance_valid(node):
-		g.pose(node, "idle")
+		g.rest(node)
 
 # An arc through the air, for jumps and knockbacks.
 func jump(node: Node2D, to: Vector2, height: float, time: float) -> void:
@@ -41,7 +41,30 @@ func jump(node: Node2D, to: Vector2, height: float, time: float) -> void:
 	s.offset.y = -108.0
 
 func look(node: Node2D, at: Node2D) -> void:
-	node.get_child(1).flip_h = at.position.x < node.position.x
+	var to: Vector2 = at.position - node.position
+	var name: String = g.dir_name(to)
+	node.set_meta("last_dir", name)
+	if g.has_pose(node, name):
+		g.pose(node, name)
+	else:
+		node.get_child(1).flip_h = to.x < 0
+
+func title_card(text: String) -> void:
+	var v := ColorRect.new()
+	v.color = Color.BLACK
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g._full(v, g.root)
+	var label: Label = g._label(text, 44, Color("#f8e8d0"))
+	v.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.modulate.a = 0.0
+	var tw := g.create_tween()
+	tw.tween_property(label, "modulate:a", 1.0, 0.8)
+	tw.tween_interval(1.6)
+	tw.tween_property(label, "modulate:a", 0.0, 0.6)
+	await tw.finished
+	v.queue_free()
 
 func shake(power: float, time := 0.3) -> void:
 	var tw := g.create_tween()
@@ -189,7 +212,7 @@ func hero_to(pos: Vector2, speed := 190.0) -> void:
 	var tw := g.create_tween()
 	tw.tween_property(g.player, "position", pos, d.length() / speed)
 	await tw.finished
-	g.pose(g.hero, "idle")
+	g.rest(g.hero)
 
 # ---------- the alley ----------
 func alley() -> void:
@@ -426,58 +449,79 @@ func final_visit() -> void:
 	if not await _bargain():
 		_leave(7)
 		return
-	g.Inv.add(g.inv.bag, "insignia")
 	await _photo(felt)
-	await g.talk("deal")
+	await g.talk("appraise")
+	await g.talk("hesitate")
+	# she arrives for her insignia before the deal is closed
+	var emilia := place("emilia", Vector2(4576, 660))
+	var puck := place("puck", Vector2(4500, 670))
+	g._sfx("door")
+	walk(puck, C + Vector2(-230, 40), 260.0)
+	await walk(emilia, C + Vector2(-180, 50), 200.0)
+	look(emilia, felt)
+	await g.talk("emilia_wants")
+	await g.talk("worry")
 	var elsa := await _elsa_arrives()
 	await g.talk("elsa_threat3")
-	await showdown(elsa, rom, felt)
+	await showdown(elsa, rom, felt, emilia, puck)
 
-# The whole fight, in five movements.
-func showdown(elsa: Node2D, rom: Node2D, felt: Node2D) -> void:
+# The whole fight.
+func showdown(elsa: Node2D, rom: Node2D, felt: Node2D, emilia: Node2D, puck: Node2D) -> void:
 	await hero_to(C + Vector2(-330, -40), 260.0)
 	cam(C + Vector2(0, 30), 1.45)
-	# 1. Old Rom and his club
-	g.pose(rom, "run", 14.0)
-	await jump(rom, elsa.position + Vector2(90, 10), 60.0, 0.4)
-	look(rom, elsa)
-	g.pose(rom, "point")
-	for i in 3:
-		await jump(elsa, C + Vector2(120 - i * 70, -50 + i * 50), 80.0, 0.3)
-		look(elsa, rom)
-		g.pose(rom, "run", 14.0)
-		await dash(rom, elsa.position + Vector2(80, 0), 0.22)
-		await impact(rom.position + Vector2(-60, -50), Color("#e8c48a"), 12.0 + i * 4.0, "door")
-	await dash(elsa, rom.position + Vector2(-60, 0), 0.12)
-	await impact(rom.position + Vector2(0, -80), Color("#c9a7ff"), 18.0)
-	hurt(rom)
-	g.pose(rom, "fall")
-	await jump(rom, C + Vector2(380, 40), 70.0, 0.4)
-	await g.talk("rom_down")
-	# 2. the silver-haired girl and her spirit
-	var emilia := place("emilia", Vector2(4576, 660))
-	var puck := place("puck", Vector2(4576, 670))
-	g._sfx("door")
-	walk(puck, C + Vector2(-190, 30), 300.0)
-	await walk(emilia, C + Vector2(-140, 50), 260.0)
-	await g.talk("emilia_in")
+	# Puck's ice
+	await g.talk("puck_in")
 	g.pose(emilia, "point")
+	await dash(elsa, emilia.position + Vector2(130, 0), 0.2)
+	for i in 4:
+		ice(puck.position + Vector2(20, -40), elsa.position + Vector2(0, -60))
+		await wait(0.06)
+	await impact(puck.position + Vector2(40, -60), Color("#bdeeff"), 14.0)
 	for wave in 3:
 		var spot: Vector2 = [C + Vector2(230, -60), C + Vector2(130, 130), C + Vector2(300, 40)][wave]
 		for i in 7:
 			g._sfx("sword")
-			ice(puck.position + Vector2(20, -60), elsa.position + Vector2(randf_range(-30, 30), randf_range(-90, -20)))
+			ice(puck.position + Vector2(20, -40), elsa.position + Vector2(randf_range(-30, 30), randf_range(-90, -20)))
 			await wait(0.07)
 		ghost(elsa)
 		await jump(elsa, spot, 110.0, 0.34)
 		slash(elsa.position + Vector2(-30, -60), PI, Color("#bdeeff"), 80.0)
 		burst(elsa.position + Vector2(-30, -60), Color("#d8f6ff"), 24, 300.0)
 		shake(8.0)
+	# night falls
 	await g.talk("puck_fade")
 	burst(puck.position + Vector2(0, -40), Color("#bdeeff"), 30, 90.0, 6.0, -120.0, 1.2)
 	puck.visible = false
-	# 3. the Sword Saint
-	await dash(elsa, emilia.position + Vector2(120, -10), 0.3)
+	await g.talk("alone")
+	await hero_to(felt.position + Vector2(-60, 20), 300.0)
+	for i in 2:
+		g.pose(emilia, "point")
+		await dash(elsa, emilia.position + Vector2(70, 0), 0.2)
+		await impact(emilia.position + Vector2(40, -60), Color("#c9a7ff"), 12.0)
+		for k in 4:
+			ice(emilia.position + Vector2(0, -60), elsa.position + Vector2(0, -50))
+		await jump(elsa, C + Vector2(240, -40 + i * 90), 80.0, 0.3)
+	# Old Rom steps in and is badly hurt
+	g.pose(rom, "run", 14.0)
+	await jump(rom, elsa.position + Vector2(90, 10), 60.0, 0.4)
+	look(rom, elsa)
+	g.pose(rom, "point")
+	await impact(rom.position + Vector2(-60, -50), Color("#e8c48a"), 14.0, "door")
+	await dash(elsa, rom.position + Vector2(-60, 0), 0.12)
+	await impact(rom.position + Vector2(0, -80), Color("#ff4d6d"), 20.0)
+	hurt(rom)
+	g.pose(rom, "fall")
+	await jump(rom, C + Vector2(380, 40), 70.0, 0.4)
+	await g.talk("rom_down")
+	await g.talk("flee")
+	g.pose(felt, "run", 12.0)
+	await dash(felt, Vector2(4576, 690), 0.6)
+	g._sfx("door")
+	felt.visible = false
+	g.pose(emilia, "point")
+	await dash(elsa, emilia.position + Vector2(110, -10), 0.4)
+	await g.talk("cornered")
+	# the Sword Saint
 	var rein: Node2D = g.npcs["reinhard"]
 	cam(C + Vector2(0, -130), 1.35, 0.15)
 	var holes: Node2D = g.scenery.prop("hole", 4600, 192)
@@ -495,11 +539,28 @@ func showdown(elsa: Node2D, rom: Node2D, felt: Node2D) -> void:
 	look(rein, elsa)
 	g.pose(rein, "idle")
 	look(elsa, rein)
+	felt.position = Vector2(4576, 680)
+	felt.visible = true
+	walk(felt, Vector2(4090, 430), 260.0)
 	cam(C + Vector2(0, 70), 1.4)
 	await g.talk("rein_in")
-	g.pose(felt, "run", 12.0)
-	walk(felt, Vector2(4090, 420), 260.0)
-	# 4. blade against blade
+	# she heals Rom while he fights
+	await walk(emilia, rom.position + Vector2(-70, 6), 300.0)
+	g.pose(emilia, "idle")
+	var heal := CPUParticles2D.new()
+	heal.position = rom.position + Vector2(0, -20)
+	heal.amount = 24
+	heal.lifetime = 1.0
+	heal.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+	heal.emission_rect_extents = Vector2(44, 10)
+	heal.gravity = Vector2(0, -90)
+	heal.scale_amount_min = 3.0
+	heal.scale_amount_max = 6.0
+	heal.color = Color(0.6, 1.0, 0.75, 0.85)
+	heal.z_index = 19
+	g.add_child(heal)
+	await g.talk("heal")
+	cam(C + Vector2(0, 30), 1.45)
 	var points := [Vector2(20, -40), Vector2(-120, 110), Vector2(180, -90), Vector2(210, 120), Vector2(-40, -70), Vector2(60, 60)]
 	for i in points.size():
 		var meet: Vector2 = C + points[i]
@@ -530,36 +591,55 @@ func showdown(elsa: Node2D, rom: Node2D, felt: Node2D) -> void:
 	hurt(elsa)
 	await jump(elsa, Vector2(5080, 620), 120.0, 0.5)
 	g.pose(elsa, "idle")
+	heal.emitting = false
 	g.create_tween().tween_property(g.daylight, "color", Color(0.93, 0.87, 0.9), 0.8)
 	await wait(1.0)
 	await g.talk("calm")
-	# 5. one last blade, and Subaru in the way
+	# one last blade, and Subaru in the way
 	look(elsa, emilia)
 	await wait(0.3)
 	g.pose(g.hero, "point")
-	hero_to(emilia.position + Vector2(70, 0), 520.0)
+	hero_to(emilia.position + Vector2(70, 0), 620.0)
 	await dash(elsa, emilia.position + Vector2(130, 0), 0.4)
 	g.player.position = emilia.position + Vector2(70, 0)
 	await impact(g.player.position + Vector2(0, -50), Color("#ff4d6d"), 30.0)
 	hurt(g.hero)
 	await jump(elsa, Vector2(4600, 215), 150.0, 0.5)
 	elsa.queue_free()
+	heal.queue_free()
 	g._music("emotional")
-	g.pose(g.hero, "fall")
-	look(rein, emilia)
-	walk(rein, C + Vector2(-330, -80), 260.0)
+	g.pose(g.hero, "idle")
+	walk(rein, C + Vector2(-60, -60), 260.0)
 	await walk(emilia, g.player.position + Vector2(-66, 6), 200.0)
+	look(emilia, g.player)
 	cam(g.player.position + Vector2(-30, 40), 1.7, 1.0)
 	await g.talk("name")
-	g.Inv.take(g.inv.bag, "insignia")
+	# the insignia comes back, and shines in the wrong hand
+	await walk(felt, emilia.position + Vector2(-70, 0), 220.0)
+	await g.talk("give_back")
+	g._sfx("success")
+	for i in 3:
+		burst(felt.position + Vector2(10, -55), Color("#ff6a8a"), 20, 110.0, 7.0, -60.0, 0.8)
+		flash(Color(1.0, 0.4, 0.5, 0.35), 0.4)
+		await wait(0.25)
+	walk(rein, felt.position + Vector2(-60, 0), 200.0)
+	await g.talk("glow")
+	await g.talk("warn")
+	walk(rein, Vector2(4576, 690), 170.0)
+	await walk(felt, Vector2(4620, 690), 170.0)
+	felt.visible = false
+	rein.visible = false
+	g.pose(g.hero, "fall")
+	g._sfx("door")
+	await g.talk("collapse")
 	flash(Color.WHITE, 1.4)
 	await wait(0.4)
 	holes.queue_free()
-	felt.visible = false
 	rom.visible = false
 	cam_reset()
 	_leave(8)
 	await g.talk("end")
+	g.arc2.start()
 
 func beam(from: Vector2, to: Vector2) -> void:
 	var dir := (to - from).normalized()
