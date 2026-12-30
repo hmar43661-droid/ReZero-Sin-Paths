@@ -677,80 +677,97 @@ func _layer_sprite(tex: String, at: Vector2, parent: Node, size := 1.0) -> Sprit
 # A night ride from the capital to the Mathers mansion.
 func journey() -> void:
 	g._cutscene(true)
-	g._music("emotional")
 	var layer := Control.new()
 	g._full(layer, g.root)
 	layer.clip_contents = true
 	var size: Vector2 = layer.get_viewport_rect().size
-	var sky := Polygon2D.new()
-	sky.polygon = PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
-	sky.vertex_colors = PackedColorArray([Color("#0b0d2a"), Color("#0b0d2a"), Color("#4a3a78"), Color("#4a3a78")])
+	var ground := size.y * 0.72
+	var sky := TextureRect.new()
+	sky.texture = load("res://assets/world/valley.png")
+	sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	sky.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sky.position = Vector2.ZERO
+	sky.size = Vector2(size.x * 1.25, ground + 20)
 	layer.add_child(sky)
-	for i in 120:
-		var star := ColorRect.new()
-		star.size = Vector2.ONE * (3 if i % 9 else 6)
-		star.position = Vector2(randf() * size.x, randf() * size.y * 0.55)
-		star.color = Color(1, 1, 0.88, randf_range(0.25, 1.0))
-		layer.add_child(star)
-	var moon := Polygon2D.new()
-	var round := PackedVector2Array()
-	for i in 28:
-		round.append(Vector2.from_angle(TAU * i / 28.0) * 46.0)
-	moon.polygon = round
-	moon.color = Color("#fdf3cf")
-	moon.position = Vector2(size.x * 0.8, size.y * 0.18)
-	layer.add_child(moon)
-	var hills: Array = []
-	for k in 2:
-		var hill := Polygon2D.new()
-		var pts := PackedVector2Array([Vector2(-10, size.y)])
-		for i in 41:
-			var x := i * size.x * 2.0 / 40.0
-			pts.append(Vector2(x, size.y * (0.56 + k * 0.1) + sin(i * 0.9 + k * 2.0) * 34.0))
-		pts.append(Vector2(size.x * 2.0, size.y))
-		hill.polygon = pts
-		hill.color = Color("#241f4a") if k == 0 else Color("#17142f")
-		layer.add_child(hill)
-		hills.append(hill)
-	var road := ColorRect.new()
-	road.color = Color("#3b2f45")
-	road.position = Vector2(0, size.y * 0.74)
-	road.size = Vector2(size.x, size.y * 0.3)
-	layer.add_child(road)
+	sky.modulate = Color(1.0, 0.86, 0.86)
+	var grass := ColorRect.new()
+	grass.color = Color("#4f8a46")
+	grass.position = Vector2(0, ground)
+	grass.size = Vector2(size.x, size.y - ground)
+	layer.add_child(grass)
+	# three rows of trees, each passing at its own speed
+	var rows := [[["pine2", "pine"], 14, ground - 40.0, 0.8, 70.0, Color(0.55, 0.62, 0.82)],
+		[["pine", "tree", "pine2"], 9, ground + 8.0, 1.25, 180.0, Color(0.85, 0.88, 0.95)]]
 	var trees: Array = []
-	for i in 9:
-		trees.append(_layer_sprite("pine", Vector2(i * size.x / 8.0, size.y * 0.66), layer, 1.6))
-		trees.back().modulate = Color(0.45, 0.4, 0.7)
-	var house := _layer_sprite("facade", Vector2(size.x * 1.6, size.y * 0.5), layer, 0.62)
-	house.modulate = Color(0.62, 0.6, 0.9)
-	var coach := _layer_sprite("carriage", Vector2(-220, size.y * 0.74), layer, 1.5)
+	for row in rows:
+		for i in int(row[1]):
+			var tex: String = row[0][i % row[0].size()]
+			var t := _layer_sprite(tex, Vector2(i * size.x * 1.3 / row[1] + randf() * 40.0, 0), layer, row[3])
+			t.position.y = row[2] - t.texture.get_height() * row[3] / 2.0
+			t.modulate = row[5]
+			trees.append([t, row[4]])
+	var house := _layer_sprite("mansion", Vector2.ZERO, layer, 1.0)
+	var k := size.y * 0.66 / house.texture.get_height()
+	house.scale = Vector2(k, k)
+	var wide := house.texture.get_width() * k
+	house.position = Vector2(size.x + wide, ground + 6.0 - house.texture.get_height() * k / 2.0)
+	var road := TextureRect.new()
+	road.texture = load("res://assets/world/road.png")
+	road.stretch_mode = TextureRect.STRETCH_TILE
+	road.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	road.position = Vector2(0, ground)
+	road.size = Vector2(size.x + 960.0, 132)
+	layer.add_child(road)
+	var coach := _layer_sprite("carriage", Vector2.ZERO, layer, 1.0)
+	coach.hframes = 6
+	coach.position = Vector2(-260, ground + 66.0 - 108.0)
+	var front: Array = []
+	for i in 6:
+		var f := _layer_sprite("bush" if i % 2 == 0 else "fern", Vector2(i * size.x / 5.0, size.y - 34.0), layer, 2.4)
+		f.modulate = Color(0.55, 0.6, 0.72)
+		front.append(f)
 	var text: Label = g._label("", 28, Color.WHITE)
 	text.add_theme_color_override("font_outline_color", Color("#1a1030"))
 	text.add_theme_constant_override("outline_size", 10)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	layer.add_child(text)
-	text.position = Vector2(size.x * 0.1, size.y * 0.83)
-	text.size = Vector2(size.x * 0.8, 100)
+	text.position = Vector2(size.x * 0.1, size.y * 0.87)
+	text.size = Vector2(size.x * 0.8, 90)
 	var t := 0.0
 	var line := -1
-	while t < 12.0:
+	var gait := 0.0
+	var travel := 0.0
+	while t < 13.0:
 		var step: float = 0.033
 		t += step
-		if int(t / 4.0) != line and int(t / 4.0) < g.D.JOURNEY.size():
-			line = int(t / 4.0)
+		if int(t / 4.4) != line and int(t / 4.4) < g.D.JOURNEY.size():
+			line = int(t / 4.4)
 			text.text = g.loc(g.D.JOURNEY[line])
 			text.modulate.a = 0.0
 			g.create_tween().tween_property(text, "modulate:a", 1.0, 0.7)
 			g._sfx("page")
-		coach.position.x = lerpf(-220.0, size.x * 0.42, minf(1.0, t / 5.0))
-		coach.position.y = size.y * 0.74 + absf(sin(t * 11.0)) * -4.0
-		for i in trees.size():
-			trees[i].position.x = fposmod(trees[i].position.x - step * 190.0, size.x * 1.125)
-		hills[0].position.x = -fposmod(t * 14.0, size.x * 0.5)
-		hills[1].position.x = -fposmod(t * 34.0, size.x * 0.5)
-		if t > 7.0:
-			house.position.x = lerpf(size.x * 1.6, size.x * 0.72, minf(1.0, (t - 7.0) / 3.5))
+		# the world scrolls, then slows to a stop as the mansion arrives
+		var pace := 1.0 - clampf((t - 9.0) / 2.5, 0.0, 1.0)
+		var shift := step * 260.0 * pace
+		travel += shift
+		gait += step * 11.0 * maxf(pace, 0.0)
+		coach.frame = int(gait) % 6
+		coach.position.x = lerpf(-260.0, size.x * 0.34, minf(1.0, t / 4.0))
+		road.position.x = -fposmod(travel, 480.0)
+		for e in trees:
+			var tree: Sprite2D = e[0]
+			tree.position.x = fposmod(tree.position.x - step * e[1] * pace + 100.0, size.x * 1.3) - 100.0
+		for f in front:
+			f.position.x = fposmod(f.position.x - shift * 1.6 + 120.0, size.x * 1.2) - 120.0
+		sky.position.x = -minf(size.x * 0.25, t * 18.0)
+		var arrive := clampf((t - 6.5) / 4.5, 0.0, 1.0)
+		house.position.x = lerpf(size.x + wide / 2.0, size.x - wide * 0.42, ease(arrive, -1.8))
+		if t > 8.0:
+			for e in trees:
+				if e[0].position.x > house.position.x - wide / 2.0 and e[1] > 100.0:
+					e[0].modulate.a = maxf(0.0, e[0].modulate.a - step)
 		await wait(step)
+	await wait(0.6)
 	flash(Color.BLACK, 1.0)
 	await wait(0.4)
 	layer.queue_free()
