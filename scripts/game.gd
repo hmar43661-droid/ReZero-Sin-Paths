@@ -269,7 +269,10 @@ func face(node: Node2D, dir: Vector2, speed := 9.0, run := false) -> void:
 	var name := dir_name(dir)
 	node.set_meta("last_dir", name)
 	var side := name in ["right", "left"] or (run and name not in ["front", "back"] and has_pose(node, "run"))
-	if has_pose(node, "walk_" + name) and not (node.get_meta("who") == "subaru" and side):
+	if run and dir.x != 0.0 and absf(dir.x) > absf(dir.y) * 0.5 and has_pose(node, "run"):
+		pose(node, "run", speed)
+		s.flip_h = dir.x < 0
+	elif has_pose(node, "walk_" + name):
 		pose(node, "walk_" + name, speed * 0.8)
 	elif side or (not has_pose(node, "walk_" + name) and absf(dir.x) > absf(dir.y) * 0.8):
 		pose(node, "run" if run and has_pose(node, "run") else "walk", speed)
