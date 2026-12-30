@@ -2,7 +2,7 @@ extends RefCounted
 # Arc 2, "The Turbulent Week": who stands where, what each spot does and the cutscenes.
 
 const World2 := preload("res://scripts/world_arc2.gd")
-const WALLS := ["bedroom", "hall", "dining", "library"]
+const WALLS := ["bedroom", "hall", "dining", "library", "kitchen"]
 
 var g: Node2D
 var c: RefCounted

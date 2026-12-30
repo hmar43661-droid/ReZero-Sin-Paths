@@ -4,8 +4,11 @@ extends RefCounted
 var g: Node2D
 var grounds: Array = []      # [Rect2, Color] in pixels, for the map screen
 var buildings: Array = []    # [Rect2, Color]
+var winds := {}
 
-const COLORS := {"path": Color("#d9bd8a"), "slum": Color("#8b6f55"), "water": Color("#3f8fc4")}
+const SWAY := {"tree": [4.0, 0.34], "pine2": [3.0, 0.2], "fern": [1.5, 0.1], "pine": [3.0, 0.2], "bush": [1.5, 0.3], "hedge": [1.0, 0.3], "flowerbed": [1.6, 0.35],
+	"flower0": [2.0, 0.1], "flower1": [2.0, 0.1], "flower2": [2.0, 0.1], "planter": [1.2, 0.4], "planter2": [1.2, 0.4], "banner": [2.0, 0.0]}
+const COLORS := {"plaza": Color("#c4c2cc"), "path": Color("#d9bd8a"), "slum": Color("#8b6f55"), "water": Color("#3f8fc4")}
 const HOUSE_COLORS := {"house_inn": Color("#b5473a"), "house_shop": Color("#48679a"), "house_bakery": Color("#c9783a"),
 	"house_guard": Color("#4b6b58"), "house_blue": Color("#355a7a"), "house_rose": Color("#8a3f5a"), "house_green": Color("#5f7a3a"),
 	"house_slum": Color("#5e5048"), "house_slum2": Color("#4e4a50"), "house_loot": Color("#f2b134")}
@@ -42,7 +45,7 @@ func solid(pos: Vector2, size: Vector2) -> void:
 
 # Things fixed to a wall or lying flat cast no ground shadow.
 const FLAT := ["wall", "painting", "painting2", "mwindow", "window_in", "door", "mdoor", "chandelier", "sconce", "shelf",
-	"flower0", "flower1", "flower2", "banner", "castle", "facade", "rug", "rug_round", "dirt", "hole", "circle", "carpet", "bridge"]
+	"flower0", "flower1", "flower2", "banner", "castle", "facade", "field_cab", "field_wheat", "pans", "mansion_flat", "rug", "rug_round", "dirt", "hole", "circle", "carpet", "bridge"]
 
 func _shadow(holder: Node2D, width: float) -> void:
 	var shade := Sprite2D.new()
@@ -60,11 +63,43 @@ func prop(tex: String, x: float, y: float, block := Vector2.ZERO) -> Node2D:
 	s.offset = Vector2(0, -s.texture.get_height() / 2.0)
 	if tex not in FLAT:
 		_shadow(holder, s.texture.get_width())
+	if SWAY.has(tex):
+		s.material = wind(tex)
 	holder.add_child(s)
 	g.world.add_child(holder)
 	if block != Vector2.ZERO:
 		solid(Vector2(x, y - block.y / 2.0), block)
 	return holder
+
+func wind(tex: String) -> ShaderMaterial:
+	if not winds.has(tex):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://shaders/sway.gdshader")
+		m.set_shader_parameter("amp", SWAY[tex][0])
+		m.set_shader_parameter("hold", SWAY[tex][1])
+		winds[tex] = m
+	return winds[tex]
+
+func water(r: Rect2, z := -9) -> void:
+	var c := ColorRect.new()
+	c.position = r.position
+	c.size = r.size
+	c.z_index = z
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/water.gdshader")
+	m.set_shader_parameter("top", r.position.y)
+	m.set_shader_parameter("bottom", r.end.y)
+	c.material = m
+	g.add_child(c)
+	for y in [r.position.y - 6, r.end.y - 2]:
+		var bank := ColorRect.new()
+		bank.color = Color("#6d5a48")
+		bank.position = Vector2(r.position.x, y)
+		bank.size = Vector2(r.size.x, 8)
+		bank.z_index = z
+		bank.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		g.add_child(bank)
 
 func house(tex: String, x: float, y: float) -> void:
 	var t: Texture2D = g._tex(tex)
@@ -165,6 +200,7 @@ func build() -> void:
 	var size := Vector2(g.MAP) * 48.0
 	g.effects = Node2D.new()
 	g.effects.z_index = 6
+	g.add_child(g.effects)
 	_grass(size)
 	# roads, square, alley and slums
 	ground("path", 0, 20, 64, 4)
@@ -176,7 +212,9 @@ func build() -> void:
 	ground("path", 34, 30, 11, 3)
 	ground("path", 8, 12, 22, 3)
 	ground("path", 34, 12, 22, 3)
-	ground("water", 0, 39, 64, 3, -9)
+	water(Rect2(0, 39 * 48, size.x, 144))
+	grounds.append([Rect2(0, 39 * 48, size.x, 144), Color("#3f8fc4")])
+	ground("plaza", 23, 17, 18, 12, -9)
 	_rect("bridge", Rect2(1440, 1872, 192, 144), -8)
 	for side in [[0, 1440], [1632, size.x]]:
 		solid(Vector2((side[0] + side[1]) / 2.0, 1944), Vector2(side[1] - side[0], 120))
@@ -261,6 +299,8 @@ func build() -> void:
 		if trees < 75 and placed % 4 == 0:
 			trees += 1
 			prop("tree", p.x, p.y, Vector2(30, 20))
+			if trees % 5 == 0:
+				particles(p + Vector2(0, -130), Color(0.55, 0.8, 0.3, 0.9), 6, 6.0, Vector2(12, 14), Vector2(50, 30), 16.0, 5.0)
 			taken.append(Rect2(p - Vector2(60, 40), Vector2(120, 80)))
 		else:
 			prop("bush" if placed % 6 == 0 else "flower%d" % (placed % 3), p.x, p.y)
@@ -268,7 +308,6 @@ func build() -> void:
 	g._pickup_all([Vector2(1180, 700), Vector2(2000, 1180), Vector2(660, 1140), Vector2(1700, 660), Vector2(2760, 1180), Vector2(200, 1500), Vector2(1100, 1500), Vector2(2400, 2100)],
 		[Vector2(130, 740), Vector2(3000, 700), Vector2(900, 2080), Vector2(2040, 1600)])
 
-	g.add_child(g.effects)
 	particles(Vector2(1536, 1050), Color("#cdeeff"), 40, 0.8, Vector2(0, 260), Vector2(4, 2), 110.0, 5.0)
 	particles(Vector2(1536, 1000), Color(1.0, 0.72, 0.8, 0.85), 70, 9.0, Vector2(9, 6), Vector2(1500, 800), 14.0, 5.0)
 	for i in 7:

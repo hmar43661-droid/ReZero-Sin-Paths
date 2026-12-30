@@ -15,12 +15,11 @@ const Combat := preload("res://scripts/combat.gd")
 const Quests := preload("res://scripts/quests.gd")
 const Shop := preload("res://scripts/shop.gd")
 const MenuFx := preload("res://scripts/menu_fx.gd")
+const Folk := preload("res://scripts/folk.gd")
 const L := preload("res://scripts/lang_data.gd")
 const LANGS := ["English", "العربية", "Русский", "日本語", "Español"]
 const DIRS := ["right", "dr", "front", "dl", "left", "ul", "back", "ur"]
-const STATIC := {"villager_boy": ["res://assets/world/villager_boy.png", 84.0],
-	"villager_girl": ["res://assets/world/villager_girl.png", 84.0], "villager_man": ["res://assets/world/villager_man.png", 106.0],
-	"villager_woman": ["res://assets/world/villager_woman.png", 104.0]}
+const STATIC := {}
 const T := 48
 const MAP := Vector2i(64, 48)
 const WALK := 150.0
@@ -33,6 +32,7 @@ const ROOM := Rect2(4000, 0, 1152, 672)
 
 var lang := 0
 var high := true
+var folk: RefCounted
 var fps := 90
 var sin_index := -1
 var step := 0
@@ -321,6 +321,7 @@ func _build_world() -> void:
 	npcs["rom"] = actor("rom", Vector2(-500, 0), 1.3)
 	for n in npcs.values():
 		n.visible = false
+	folk = Folk.new(self)
 
 	marker = Label.new()
 	marker.text = "!"
@@ -1306,6 +1307,8 @@ func _process(delta: float) -> void:
 			line_label.visible_characters = -1
 	effects.visible = high
 	vignette.visible = high and hud.visible
+	if folk != null:
+		folk.step(delta)
 	for c in clouds:
 		c.visible = high and area == "capital"
 		c.position.x = wrapf(c.position.x + delta * 14.0, -200.0, MAP.x * T + 200.0)

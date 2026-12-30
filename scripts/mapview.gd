@@ -13,7 +13,7 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 const PLACES := {"bedroom": Vector2(120, 120), "hall": Vector2(352, 120), "library": Vector2(584, 120), "dining": Vector2(352, 40),
-	"garden": Vector2(352, 270), "village": Vector2(352, 390), "forest": Vector2(584, 390)}
+	"garden": Vector2(352, 270), "village": Vector2(352, 390), "forest": Vector2(584, 390), "kitchen": Vector2(584, 40), "cliff": Vector2(120, 270)}
 
 func _tree(at: Vector2) -> void:
 	draw_circle(at + Vector2(1, 2), 6.0, Color(0, 0, 0, 0.3))

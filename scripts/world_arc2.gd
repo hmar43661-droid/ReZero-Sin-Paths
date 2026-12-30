@@ -11,16 +11,20 @@ const AREAS := {
 	"garden": Rect2(0, 4600, 1920, 1248),
 	"village": Rect2(2600, 4600, 2112, 1392),
 	"forest": Rect2(5400, 4600, 2112, 1392),
+	"kitchen": Rect2(8200, 3000, 1152, 672),
+	"cliff": Rect2(8200, 4600, 1536, 960),
 }
-const ROOMS := ["loot", "bedroom", "hall", "dining", "library"]
+const ROOMS := ["loot", "bedroom", "hall", "dining", "library", "kitchen"]
 # from -> to -> [door position, arrival position], both relative to their area
 const DOORS := {
 	"bedroom": {"hall": [Vector2(900, 236), Vector2(220, 300)]},
 	"hall": {"bedroom": [Vector2(220, 236), Vector2(900, 300)], "dining": [Vector2(640, 236), Vector2(576, 300)],
-		"library": [Vector2(1150, 236), Vector2(576, 300)], "garden": [Vector2(960, 640), Vector2(960, 560)]},
+		"library": [Vector2(1150, 236), Vector2(576, 300)], "kitchen": [Vector2(1660, 236), Vector2(576, 560)], "garden": [Vector2(960, 640), Vector2(960, 560)]},
 	"dining": {"hall": [Vector2(576, 236), Vector2(640, 300)]},
 	"library": {"hall": [Vector2(576, 236), Vector2(1150, 300)]},
-	"garden": {"hall": [Vector2(960, 470), Vector2(960, 580)], "village": [Vector2(1870, 800), Vector2(150, 720)]},
+	"kitchen": {"hall": [Vector2(576, 650), Vector2(1660, 300)]},
+	"cliff": {"garden": [Vector2(1490, 720), Vector2(150, 816)]},
+	"garden": {"cliff": [Vector2(50, 816), Vector2(1390, 720)], "hall": [Vector2(960, 470), Vector2(960, 580)], "village": [Vector2(1870, 800), Vector2(150, 720)]},
 	"village": {"garden": [Vector2(60, 720), Vector2(1780, 800)], "forest": [Vector2(2050, 720), Vector2(150, 720)]},
 	"forest": {"village": [Vector2(60, 720), Vector2(1960, 720)]},
 }
@@ -95,7 +99,7 @@ func build() -> void:
 	# the long corridor
 	_room("hall", "parquet")
 	_flat("hall", "carpet", Rect2(0, 340, 1920, 96))
-	for x in [420, 880, 1400, 1650]:
+	for x in [420, 880, 1400]:
 		_prop("hall", "mwindow", x, 170)
 		_light("hall", x, 150, 110, 0.3)
 	_prop("hall", "painting", 1540, 120)
@@ -130,17 +134,19 @@ func build() -> void:
 		_light("library", x, 300, 150, 0.4)
 	_light("library", 576, 490, 190, 0.35)
 	_decorate()
+	_kitchen()
+	_cliff()
 	_garden()
 	_village()
 	_forest()
 
 # Plants, lamps, pictures and window light. Nothing here blocks the way.
 func _decorate() -> void:
-	for w in [["bedroom", 470], ["bedroom", 760], ["hall", 420], ["hall", 880], ["hall", 1400], ["hall", 1650], ["dining", 200], ["dining", 960]]:
+	for w in [["bedroom", 470], ["bedroom", 760], ["hall", 420], ["hall", 880], ["hall", 1400], ["dining", 200], ["dining", 960]]:
 		s.shaft(_o(w[0]) + Vector2(w[1], 170), 74, 330)
 	# bedroom
 	_flat("bedroom", "rug_round", Rect2(170, 440, 240, 132), -16)
-	_prop("bedroom", "nightstand", 200, 300)
+	_prop("bedroom", "chest", 190, 300)
 	_prop("bedroom", "plant", 1090, 290)
 	_prop("bedroom", "vase", 1090, 640)
 	_prop("bedroom", "painting2", 610, 130)
@@ -182,9 +188,9 @@ func _garden() -> void:
 	_backdrop("garden", Color("#4f8a42"))
 	s._rect("grass0", r, -19)
 	_flat("garden", "path", Rect2(864, 432, 192, 816))
-	_flat("garden", "path", Rect2(864, 768, 1056, 96))
+	_flat("garden", "path", Rect2(0, 768, 1920, 96))
 	_edges(r, 430)
-	_prop("garden", "facade", 960, 440)
+	_prop("garden", "mansion", 960, 448)
 	for i in 8:
 		_prop("garden", "hedge", 96 + i * 96, 620, Vector2(96, 30))
 		_prop("garden", "hedge", 1150 + i * 96, 620, Vector2(96, 30))
@@ -216,45 +222,127 @@ func _village() -> void:
 	var r: Rect2 = AREAS["village"]
 	_backdrop("village", Color("#4f8a42"))
 	s._rect("grass0", r, -19)
+	s.water(Rect2(r.position.x, r.position.y + 1310, r.size.x, 82))
+	s.solid(Vector2(r.get_center().x, r.position.y + 1360), Vector2(r.size.x, 90))
 	_flat("village", "path", Rect2(0, 672, 2112, 96))
-	_flat("village", "slum", Rect2(816, 576, 480, 336))
+	_flat("village", "plaza", Rect2(816, 576, 480, 336))
+	_flat("village", "path", Rect2(1008, 912, 96, 300))
 	_edges(r, 60)
-	for p in [["cottage", 330, 520], ["cottage2", 680, 460], ["cottage3", 1430, 470], ["cottage", 1800, 540],
-			["cottage2", 360, 1080], ["cottage3", 780, 1180], ["cottage", 1400, 1130], ["cottage2", 1830, 1060]]:
-		_prop("village", p[0], p[1], p[2], Vector2(210, 90))
-		_light("village", p[1] - 60, p[2] - 60, 70, 0.4)
-	_prop("village", "well", 1056, 640, Vector2(70, 40))
-	for p in [[470, 640], [960, 800], [1500, 640], [1900, 800]]:
+	_prop("village", "field_wheat", 170, 900)
+	_prop("village", "field_wheat", 370, 900)
+	_prop("village", "field_cab", 1700, 940)
+	_prop("village", "field_cab", 1900, 940)
+	for p in [["cottage", 300, 560], ["cottage2", 660, 500], ["cottage3", 1430, 520], ["cottage", 1800, 580],
+			["cottage3", 330, 1220], ["cottage2", 750, 1230], ["cottage", 1400, 1200], ["cottage3", 1850, 1210]]:
+		_prop("village", p[0], p[1], p[2], Vector2(150, 90))
+		_light("village", p[1] - 44, p[2] - 60, 70, 0.4)
+		_light("village", p[1] + 44, p[2] - 60, 70, 0.4)
+	_prop("village", "well", 1056, 650, Vector2(70, 40))
+	for p in [[470, 660], [960, 800], [1500, 660], [1900, 800]]:
 		_prop("village", "lamp", p[0], p[1], Vector2(14, 10))
-		_light("village", p[0], p[1] - 90, 100, 0.4)
-	for p in [[440, 530], [800, 470], [1310, 480], [480, 1090], [1530, 1140], [1940, 1070]]:
+		_light("village", p[0], p[1] - 130, 100, 0.4)
+	for p in [[440, 560], [800, 520], [1300, 520], [480, 1180], [1540, 1190], [1980, 1180]]:
 		_prop("village", "barrel", p[0], p[1], Vector2(32, 18))
-	for p in [[220, 530], [1680, 550], [900, 1185]]:
+	for p in [[190, 560], [1680, 580], [900, 1200]]:
 		_prop("village", "crate", p[0], p[1], Vector2(44, 30))
-	for p in [[1010, 860], [1180, 860]]:
+	for p in [[960, 880], [1180, 880]]:
 		_prop("village", "bench", p[0], p[1], Vector2(70, 18))
-	for p in [[520, 560], [1620, 600], [560, 1020], [1650, 1000]]:
+	for p in [[520, 590], [1620, 620], [560, 1060], [1650, 1060]]:
 		_prop("village", "hay", p[0], p[1], Vector2(80, 40))
-	for p in [[960, 1000], [1200, 420]]:
+	for p in [[880, 640], [1230, 420]]:
 		_prop("village", "cart", p[0], p[1], Vector2(110, 40))
+	_prop("village", "stall_veg", 1200, 640, Vector2(150, 40))
 	for i in 9:
-		_prop("village", "fence", 900 + i * 48, 1300, Vector2(48, 12))
-	for p in [[90, 200], [200, 1280], [1000, 230], [1980, 250], [2040, 1300], [1150, 1260], [60, 950]]:
+		_prop("village", "fence", 1150 + i * 48, 1010, Vector2(48, 12))
+	for p in [[90, 200], [90, 1260], [1000, 250], [1980, 280], [2040, 1260], [1180, 1290], [60, 950], [520, 240], [1680, 240], [2060, 620], [860, 1110]]:
 		_prop("village", "tree", p[0], p[1], Vector2(30, 20))
-	for i in 90:
-		_prop("village", "flower%d" % (i % 3), randf_range(40, 2070), randf_range(140, 1370))
+	for i in 60:
+		_prop("village", "bush" if i % 7 == 0 else "flower%d" % (i % 3), randf_range(40, 2070), randf_range(140, 1270))
+	s.particles(r.position + Vector2(1056, 700), Color(0.6, 0.82, 0.35, 0.9), 24, 8.0, Vector2(14, 8), Vector2(1000, 500), 14.0, 5.0)
 
 func _forest() -> void:
 	var r: Rect2 = AREAS["forest"]
 	_backdrop("forest", Color("#1c3428"))
 	s._rect("dgrass", r, -19)
-	_flat("forest", "slum", Rect2(0, 672, 480, 96))
-	_edges(r, 60)
-	for i in 170:
-		var p := Vector2(randf_range(40, 2070), randf_range(150, 1380))
-		# keep the clearings open for fighting
-		if Rect2(320, 420, 640, 560).has_point(p) or Rect2(1150, 380, 700, 640).has_point(p) or (p.y > 640 and p.y < 800 and p.x < 1200):
+	s.water(Rect2(r.position.x, r.position.y + 52, r.size.x, 76))
+	_flat("forest", "slum", Rect2(0, 672, 1248, 96))
+	_edges(r, 135)
+	for i in 330:
+		var p := Vector2(randf_range(10, 2100), randf_range(200, 1390))
+		# keep the trail and the clearings open for fighting
+		if Rect2(330, 430, 620, 540).has_point(p) or Rect2(1160, 390, 680, 620).has_point(p) or (p.y > 640 and p.y < 830 and p.x < 1260):
 			continue
-		_prop("forest", "pine", p.x, p.y, Vector2(34, 22))
-	for i in 24:
-		_prop("forest", "rock" if i % 3 == 0 else "shroom", randf_range(60, 2050), randf_range(120, 1360))
+		_prop("forest", "pine2" if i % 3 == 0 else "pine", p.x, p.y, Vector2(34, 22))
+	for i in 90:
+		var thing: String = ["fern", "fern", "bush", "fern", "rock", "shroom", "log"][i % 7]
+		_prop("forest", thing, randf_range(60, 2050), randf_range(200, 1360))
+	for x in [420, 760, 1320, 1700]:
+		s.shaft(r.position + Vector2(x, 120), 80, 700, 180.0, Color(0.75, 0.95, 0.75))
+	s.particles(r.get_center(), Color(0.85, 1.0, 0.45, 0.9), 60, 5.0, Vector2(0, -3), Vector2(1000, 600), 14.0, 4.0)
+
+# Inside the kitchen: hearth, stoves and the long work tables.
+func _kitchen() -> void:
+	_room("kitchen", "kfloor")
+	_prop("kitchen", "hearth", 576, 262, Vector2(180, 40))
+	_light("kitchen", 576, 220, 190, 0.6)
+	for x in [790, 900]:
+		_prop("kitchen", "stove", x, 262, Vector2(96, 40))
+		_light("kitchen", x, 200, 80, 0.4)
+	_prop("kitchen", "sink", 330, 262, Vector2(100, 40))
+	_prop("kitchen", "dishshelf", 100, 266, Vector2(130, 30))
+	_prop("kitchen", "dishshelf", 1050, 266, Vector2(130, 30))
+	for x in [330, 800]:
+		_prop("kitchen", "pans", x, 130)
+	for p in [[330, 470], [820, 470]]:
+		_prop("kitchen", "preptable", p[0], p[1], Vector2(190, 50))
+		_prop("kitchen", "stool", p[0] - 130, p[1] + 6)
+	for p in [[80, 610], [180, 640]]:
+		_prop("kitchen", "sacks", p[0], p[1], Vector2(80, 30))
+	for p in [[1100, 420], [1100, 500], [60, 420]]:
+		_prop("kitchen", "barrel", p[0], p[1], Vector2(32, 18))
+	for p in [[1070, 640], [990, 650]]:
+		_prop("kitchen", "crate", p[0], p[1], Vector2(70, 30))
+	s.particles(_o("kitchen") + Vector2(576, 170), Color(0.9, 0.9, 0.95, 0.35), 14, 2.5, Vector2(0, -20), Vector2(20, 4), 24.0, 9.0)
+
+# The high ground behind the mansion, with the whole valley below.
+func _cliff() -> void:
+	var r: Rect2 = AREAS["cliff"]
+	_backdrop("cliff", Color("#4f8a42"))
+	s._rect("grass0", r, -19)
+	var view := Sprite2D.new()
+	view.texture = g._tex("valley")
+	view.centered = false
+	view.position = r.position
+	view.scale = Vector2(r.size.x / view.texture.get_width(), 390.0 / view.texture.get_height())
+	view.z_index = -18
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	g.add_child(view)
+	var rim := ColorRect.new()
+	rim.color = Color("#7a665e")
+	rim.position = r.position + Vector2(0, 388)
+	rim.size = Vector2(r.size.x, 22)
+	rim.z_index = -17
+	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_child(rim)
+	_flat("cliff", "path", Rect2(768, 672, 768, 96), -17)
+	_edges(r, 440)
+	for i in 34:
+		_prop("cliff", "rock", 20 + i * 46, 420 + (i * 7) % 16)
+	for i in 8:
+		_prop("cliff", "fence", 80 + i * 48, 446)
+		_prop("cliff", "fence", 1080 + i * 48, 446)
+	for p in [[70, 620], [60, 900], [420, 940], [1100, 930], [1470, 930], [1480, 560]]:
+		_prop("cliff", "tree", p[0], p[1], Vector2(30, 20))
+	for i in 80:
+		_prop("cliff", "bush" if i % 8 == 0 else "flower%d" % (i % 3), randf_range(40, 1500), randf_range(470, 930))
+	for i in 3:
+		var c := Sprite2D.new()
+		c.texture = g._tex("cloud")
+		c.position = r.position + Vector2(200 + i * 520, 250 + (i % 2) * 40)
+		c.modulate = Color(1, 1, 1, 0.55)
+		c.z_index = -17
+		g.add_child(c)
+		var tw: Tween = g.create_tween().set_loops()
+		tw.tween_property(c, "position:x", c.position.x + 160.0, 14.0 + i * 3.0)
+		tw.tween_property(c, "position:x", c.position.x, 14.0 + i * 3.0)
+	s.particles(r.position + Vector2(760, 700), Color(1.0, 0.8, 0.86, 0.9), 50, 6.0, Vector2(40, 6), Vector2(800, 300), 30.0, 5.0)

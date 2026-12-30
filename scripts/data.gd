@@ -9,7 +9,7 @@ const UI := {
 	"arc2_done": ["ARC 2 COMPLETE  ·  THE VILLAGE IS SAFE", "خلص الآرك الثاني  ·  القرية بأمان"],
 	"hit": ["Strike", "اضرب"], "clean": ["Clean", "نظف"], "sleep": ["Sleep", "نام"],
 	"a_capital": ["Capital", "العاصمة"], "a_loot": ["Loot House", "بيت المسروقات"], "a_bedroom": ["Guest room", "غرفة الضيوف"], "a_hall": ["Great hall", "الصالة"], "a_dining": ["Dining room", "غرفة الأكل"],
-	"a_library": ["Forbidden library", "المكتبة المحرمة"], "a_garden": ["Garden", "الحديقة"], "a_village": ["Arlam village", "قرية آرلام"], "a_forest": ["Forest", "الغابة"],
+	"a_library": ["Forbidden library", "المكتبة المحرمة"], "a_garden": ["Garden", "الحديقة"], "a_village": ["Arlam village", "قرية آرلام"], "a_forest": ["Forest", "الغابة"], "a_kitchen": ["Kitchen", "المطبخ"], "a_cliff": ["The high cliff", "الجرف العالي"],
 	"new": ["New Game", "لعبة جديدة"], "continue": ["Continue", "استمرار"],
 	"chars": ["Characters", "الشخصيات"], "settings": ["Settings", "الإعدادات"],
 	"language": ["Language", "اللغة"], "lang_name": ["English", "العربية"],
