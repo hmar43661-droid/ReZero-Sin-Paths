@@ -41,16 +41,20 @@ func populate() -> void:
 	var a: String = g.area
 	var step: int = g.step
 	if a == "hall" and step >= 12:
-		add("rem", "rem", "hall", 500, 480)
-		add("ram", "ram", "hall", 1420, 330)
+		_worker(add("rem", "rem", "hall", 500, 480), "hall", [[500, 480, "sweep"], [900, 300, "tray"], [220, 300, "sweep"], [760, 520, "sweep"]])
+		_worker(add("ram", "ram", "hall", 1420, 330), "hall", [[1420, 330, "sweep"], [1150, 500, "sweep"], [1660, 320, "sweep"], [1500, 540, "sweep"]])
 	if a == "library":
 		add("beatrice", "beatrice", "library", 576, 450)
 	if a == "dining" and step == 10:
-		add("roswaal", "roswaal", "dining", 576, 340)
-		add("emilia", "emilia", "dining", 340, 470)
-		add("puck", "puck", "dining", 300, 440, 1.0)
-		add("rem", "rem", "dining", 850, 440)
-		add("ram", "ram", "dining", 930, 500)
+		for who in SEATS:
+			g.seat(add(who, who, "dining", 0, 0), at("dining", SEATS[who], 402))
+		add("puck", "puck", "dining", 360, 320, 1.0)
+	if a == "kitchen" and step >= 12:
+		_worker(add("rem", "rem", "kitchen", 330, 540), "kitchen", [[330, 540, "tray"], [820, 540, "tray"], [576, 320, "sweep"]])
+	if a == "garden" and step >= 16:
+		_worker(add("ram", "ram", "garden", 1300, 830), "garden", [[1300, 830, "sweep"], [700, 830, "sweep"], [960, 640, "sweep"]])
+	if a == "bedroom" and step >= 12 and step < 21:
+		_worker(add("ram", "ram", "bedroom", 800, 520), "bedroom", [[800, 520, "sweep"], [430, 560, "sweep"], [900, 330, "sweep"]])
 	if a == "garden" and step >= 13:
 		add("emilia", "emilia", "garden", 400, 880)
 		add("puck", "puck", "garden", 350, 870, 1.0)
@@ -72,6 +76,49 @@ func populate() -> void:
 			s.z_index = -4
 			g.add_child(s)
 			dirt[i] = s
+
+const SEATS := {"emilia": 420, "ram": 498, "roswaal": 576, "rem": 654}
+
+# Give someone chores: they walk from job to job and do each for a few seconds.
+func _worker(node: Node2D, area: String, jobs: Array) -> void:
+	var list: Array = []
+	for j in jobs:
+		list.append([at(area, j[0], j[1]), j[2]])
+	node.set_meta("jobs", list)
+	node.set_meta("job", 0)
+	node.set_meta("work", randf_range(1.0, 2.5))
+
+func tick(delta: float) -> void:
+	if g.busy or not g.lines.is_empty():
+		return
+	for n in cast.values():
+		if not is_instance_valid(n) or not n.has_meta("jobs"):
+			continue
+		if g.player.position.distance_to(n.position) < 80.0:
+			g.rest(n)
+			continue
+		var jobs: Array = n.get_meta("jobs")
+		var i: int = n.get_meta("job")
+		var to: Vector2 = jobs[i][0]
+		var gap: Vector2 = to - n.position
+		if gap.length() > 3.0:
+			n.position += gap.normalized() * minf(gap.length(), 70.0 * delta)
+			g.face(n, gap, 6.0)
+			continue
+		var what: String = jobs[i][1]
+		if g.has_pose(n, what):
+			g.pose(n, what)
+		var left: float = n.get_meta("work") - delta
+		var s: Sprite2D = n.get_child(1)
+		if what == "sweep":
+			s.position.x = sin(left * 7.0) * 3.0
+			if int(left * 2.2) != int((left + delta) * 2.2):
+				c.dust(n.position + Vector2(randf_range(-30, 30), 0))
+		if left <= 0.0:
+			s.position.x = 0.0
+			n.set_meta("job", (i + 1) % jobs.size())
+			left = randf_range(2.0, 4.5)
+		n.set_meta("work", left)
 
 func spots() -> Array:
 	var list: Array = []
@@ -143,6 +190,9 @@ func enter() -> void:
 	if sight.get(g.step, "") == a and not a in shown:
 		shown.append(a)
 		await c.establish(a)
+	if a == "kitchen" and g.step >= 12 and g.step < 21 and not a in shown:
+		shown.append(a)
+		await g.talk("kitchen_lesson")
 	match g.step:
 		10:
 			if a == "dining": breakfast()
@@ -316,14 +366,56 @@ func start() -> void:
 func breakfast() -> void:
 	g._cutscene(true)
 	g._music("emotional")
-	await c.hero_to(at("dining", 576, 590), 170.0)
-	c.cam(at("dining", 576, 480), 1.4, 0.6)
+	c.cam(at("dining", 576, 420), 1.55, 0.8)
+	await c.hero_to(at("dining", 732, 300), 170.0)
+	await c.hero_to(at("dining", 732, 322), 80.0)
+	g.seat(g.hero, at("dining", 732, 402))
+	await c.wait(0.4)
 	await g.talk("breakfast")
 	await g.ask("work")
 	await g.talk("hired")
+	await leave_table()
 	c.cam_reset()
 	g._cutscene(false)
 	g._advance_story(11)
+
+# The meeting ends on screen: everyone gets up and goes about their day.
+func leave_table() -> void:
+	for n in [g.hero, cast.emilia, cast.roswaal, cast.rem, cast.ram]:
+		g.stand(n)
+	g.player.position = at("dining", 732, 322)
+	for who in SEATS:
+		cast[who].position.y -= 80.0
+	g._sfx("step")
+	await c.wait(0.5)
+	c.cam(at("dining", 576, 400), 1.4, 0.8)
+	await g.talk("after_breakfast")
+	var door := at("dining", 576, 262)
+	c.walk(cast.roswaal, door, 80.0)
+	await c.wait(0.9)
+	_exit(cast.roswaal)
+	c.walk(cast.emilia, at("dining", 500, 300), 130.0)
+	g.pose(cast.rem, "tray")
+	c.walk(cast.ram, at("dining", 200, 580), 130.0)
+	await c.wait(1.0)
+	await c.walk(cast.emilia, door, 110.0)
+	_exit(cast.emilia)
+	_exit(cast.get("puck"))
+	await c.walk(cast.rem, door, 130.0)
+	_exit(cast.rem)
+	g.pose(cast.ram, "sweep")
+	for i in 4:
+		c.dust(cast.ram.position + Vector2(-20 + i * 14, 0))
+		g._sfx("sweep")
+		await c.wait(0.35)
+	await c.hero_to(at("dining", 860, 330), 140.0)
+
+func _exit(node: Node2D) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var tw := g.create_tween()
+	tw.tween_property(node, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(func(): node.visible = false)
 
 func meet_beatrice() -> void:
 	g._cutscene(true)
@@ -363,6 +455,7 @@ func sleep() -> void:
 
 func _lie_down() -> void:
 	g._cutscene(true)
+	clear_cast()
 	g.player.position = at("bedroom", 300, 424)
 	g.pose(g.hero, "fall")
 	g._night(true)
@@ -402,16 +495,20 @@ func night_two() -> void:
 	await g.talk("night_two")
 	var pick: int = await g.ask("night")
 	await g.talk("chain_sound")
-	g.go("hall", at("hall", 560, 420))
+	g.go("cliff", at("cliff", 1200, 720))
 	g._night(true)
 	clear_cast()
 	g._music("danger")
 	g.pose(g.hero, "idle")
-	var rem := add("rem", "rem", "hall", 1150, 420)
-	await c.walk(rem, at("hall", 800, 420), 90.0)
+	await c.hero_to(at("cliff", 640, 520), 220.0)
+	await g.talk("cliff_wait")
+	var rem := add("rem", "rem", "cliff", 1420, 720)
+	await c.walk(rem, at("cliff", 900, 560), 90.0)
+	c.look(rem, g.player)
+	c.look(g.hero, rem)
 	await g.talk("rem_night")
 	if pick == 0:
-		await c.hero_to(at("hall", 320, 420), 280.0)
+		await c.hero_to(at("cliff", 330, 520), 280.0)
 	g.combat.flail(rem, g.player.position + Vector2(0, -40))
 	await c.wait(0.22)
 	await c.impact(g.player.position + Vector2(0, -50), Color("#ff4d6d"), 24.0)
@@ -420,10 +517,54 @@ func night_two() -> void:
 	c.flash(Color(0.8, 0.0, 0.1, 0.7), 0.6)
 	await g.talk("die_two")
 	await c._rbd()
+	await g.talk("again_three")
+	await avoid_loop()
 	cleaned = 0
 	g._cutscene(false)
 	g._advance_story(18)
-	await g.talk("again_three")
+	await g.talk("again_four")
+
+# A whole attempt spent hiding from Rem, and what it costs.
+func avoid_loop() -> void:
+	g._cutscene(true)
+	clear_cast()
+	g.go("bedroom", at("bedroom", 330, 480))
+	clear_cast()
+	g._music("emotional")
+	g.pose(g.hero, "kneel")
+	await g.talk("avoid_morning")
+	await g.ask("avoid")
+	await g.talk("avoid_hide")
+	c.flash(Color.BLACK, 1.2)
+	await c.wait(0.5)
+	g.go("hall", at("hall", 640, 420))
+	clear_cast()
+	g.pose(g.hero, "idle")
+	var ram := add("ram", "ram", "hall", 240, 330)
+	g.pose(ram, "kneel")
+	c.cam(at("hall", 440, 380), 1.6, 0.8)
+	await c.hero_to(at("hall", 420, 380), 120.0)
+	await g.talk("rem_gone")
+	g.pose(ram, "cast")
+	g._sfx("sword")
+	for i in 5:
+		c.slash(g.player.position + Vector2(randf_range(-60, 60), randf_range(-80, 0)), randf() * TAU, Color("#b8f0c0"), 60.0)
+		await c.wait(0.08)
+	var beatrice := add("beatrice", "beatrice", "hall", 330, 400)
+	c.burst(beatrice.position + Vector2(0, -50), Color("#c9a7ff"), 60, 240.0, 8.0, -60.0, 0.8)
+	c.flash(Color(0.7, 0.55, 1.0, 0.7), 0.7)
+	c.shake(10.0, 0.3)
+	await g.talk("beatrice_shield")
+	c.flash(Color.BLACK, 1.0)
+	await c.wait(0.4)
+	clear_cast()
+	g.go("library", at("library", 576, 560))
+	clear_cast()
+	add("beatrice", "beatrice", "library", 576, 450)
+	g.pose(g.hero, "kneel")
+	await g.talk("lost_day")
+	await c._rbd()
+	clear_cast()
 
 func curse_lesson() -> void:
 	g._cutscene(true)

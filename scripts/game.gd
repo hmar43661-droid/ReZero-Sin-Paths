@@ -261,10 +261,38 @@ func pose(node: Node2D, name: String, speed := 0.0) -> void:
 func dir_name(d: Vector2) -> String:
 	return DIRS[posmod(int(round(d.angle() / (PI / 4.0))), 8)]
 
+# Sit someone down: show them from the knees up, on the chair and behind the table.
+func seat(node: Node2D, at: Vector2) -> void:
+	if node == hero:
+		player.position = at
+		player.velocity = Vector2.ZERO
+		player.get_child(0).set_deferred("disabled", true)
+	else:
+		node.position = at
+	pose(node, "front")
+	node.set_meta("seated", true)
+	node.get_child(0).visible = false
+	var s: Sprite2D = node.get_child(1)
+	s.region_enabled = true
+	s.region_rect = Rect2(0, 0, s.texture.get_width(), 166)
+	s.offset = Vector2(0, -137)
+
+func stand(node: Node2D) -> void:
+	if not node.get_meta("seated", false):
+		return
+	node.set_meta("seated", false)
+	node.get_child(0).visible = true
+	var s: Sprite2D = node.get_child(1)
+	s.region_enabled = false
+	s.offset = Vector2(0, -108)
+	if node == hero:
+		player.get_child(0).set_deferred("disabled", false)
+
 # Picks the walk animation for one of eight directions.
 func face(node: Node2D, dir: Vector2, speed := 9.0, run := false) -> void:
 	if node.get_meta("static", false):
 		return
+	stand(node)
 	var s: Sprite2D = node.get_child(1)
 	var name := dir_name(dir)
 	node.set_meta("last_dir", name)
@@ -342,6 +370,7 @@ func _camera_limits() -> void:
 
 # Move Subaru to another area.
 func go(to: String, at: Vector2) -> void:
+	stand(hero)
 	area = to
 	player.position = at
 	_camera_limits()
@@ -1309,6 +1338,8 @@ func _process(delta: float) -> void:
 	vignette.visible = high and hud.visible
 	if folk != null:
 		folk.step(delta)
+	if arc2 != null and step >= 9:
+		arc2.tick(delta)
 	for c in clouds:
 		c.visible = high and area == "capital"
 		c.position.x = wrapf(c.position.x + delta * 14.0, -200.0, MAP.x * T + 200.0)

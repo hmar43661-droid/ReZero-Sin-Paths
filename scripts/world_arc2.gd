@@ -72,6 +72,16 @@ func _room(area: String, floor_tex: String) -> void:
 	_backdrop(area, Color("#120c18"))
 	s._rect(floor_tex, r, -19)
 	s._rect("mwall", Rect2(r.position, Vector2(r.size.x, 192)), -18)
+	# the floor carries on, dimmed, under the dialogue box instead of a black gap
+	var below: TextureRect = s._rect(floor_tex, Rect2(r.position.x, r.end.y, r.size.x, 240), -20)
+	below.modulate = Color(0.42, 0.36, 0.45)
+	var ledge := ColorRect.new()
+	ledge.color = Color("#3a2230")
+	ledge.position = Vector2(r.position.x, r.end.y)
+	ledge.size = Vector2(r.size.x, 14)
+	ledge.z_index = -19
+	ledge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	g.add_child(ledge)
 	_edges(r, 210)
 	var o := r.position
 	s.shade_edge(Rect2(o.x, o.y + 192, r.size.x, 56))
@@ -82,7 +92,7 @@ func _room(area: String, floor_tex: String) -> void:
 		if at.y < 300:
 			_prop(area, "mdoor", at.x, 200)
 		else:
-			_flat(area, "carpet", Rect2(at.x - 64, at.y - 20, 128, 52), -16)
+			_flat(area, "carpet", Rect2(at.x - 64, at.y - 20, 128, minf(52.0, r.size.y - at.y + 20.0)), -16)
 
 func build() -> void:
 	# Subaru's room
@@ -112,8 +122,8 @@ func build() -> void:
 	_room("dining", "parquet")
 	_flat("dining", "carpet", Rect2(230, 300, 700, 250))
 	_prop("dining", "longtable", 576, 470, Vector2(370, 80))
-	for x in [440, 576, 712]:
-		_prop("dining", "chair", x, 352)
+	for x in [420, 498, 576, 654, 732]:
+		_prop("dining", "chair", x, 374)
 	for x in [200, 960]:
 		_prop("dining", "mwindow", x, 170)
 		_prop("dining", "flowerbed", x, 640, Vector2(120, 30))

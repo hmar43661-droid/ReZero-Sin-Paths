@@ -81,6 +81,45 @@ const NAMES := {
 }
 # Dialogue lines: [speaker, English, Arabic]
 const SCENES := {
+	"after_breakfast": [
+		["ram", "Meeting's over. Plates to the kitchen, new boy. Watch and learn.", "خلص الاجتماع. المواعين للمطبخ يا جديد. شوف وتعلم."],
+		["rem", "I will take them. Sister, the hall needs sweeping.", "آني آخذهن. أختي، الصالة يرادلها كنس."],
+	],
+	"kitchen_lesson": [
+		["rem", "This is the kitchen. Wash your hands before you touch anything.", "هذا المطبخ. اغسل إيدك گبل ما تلمس أي شي."],
+		["subaru", "I can peel vegetables! Slowly. And some of the skin of my fingers.", "أعرف أقشر خضرة! على كيفي. ووياها شوية من جلد أصابعي."],
+		["rem", "...I will watch you closely.", "...راح أراقبك زين."],
+	],
+	"cliff_wait": [
+		["subaru", "The high ground behind the mansion. If something follows me, I'll see it from here.", "المكان العالي ورا القصر. إذا شي يتبعني، أشوفه من هنا."],
+	],
+	"avoid_morning": [
+		["rem", "Subaru? It is time for work. Open the door.", "سوبارو؟ وقت الشغل. افتح الباب."],
+		["subaru", "That voice... my body won't stop shaking.", "هالصوت... جسمي ما يبطل يرجف."],
+	],
+	"avoid_hide": [
+		["rem", "...Very well. I will do your share.", "...تمام. آني أسوي حصتك."],
+		["subaru", "I'll stay away from her. I'll tell nobody what I know. That's how I survive.", "أبقى بعيد عنها. وما أگول لأحد شي من اللي أعرفه. هيچ أعيش."],
+	],
+	"rem_gone": [
+		["", "The next morning, Ram is on her knees outside Rem's door. The door stays shut.", "ثاني يوم الصبح، رام بارگة على رگبها گدام باب ريم. والباب مسدود."],
+		["ram", "Rem will not wake up. She will never wake up.", "ريم ما تگعد. بعد ما تگعد أبداً."],
+		["subaru", "No... I only hid. I never wanted this.", "لا... آني بس اختليت. ما ردت هيچ يصير."],
+		["ram", "You knew something. You were hiding it. Tell me what you did!", "إنت چنت تعرف شي. وچنت ضامه. گلي شسويت!"],
+	],
+	"beatrice_shield": [
+		["beatrice", "Stop. This boy is under my protection until noon, I suppose.", "وگفي. هالولد بحمايتي لحد الظهر، على ما أظن."],
+		["ram", "Move, Lady Beatrice! My sister is gone!", "وخري ست بياتريس! أختي راحت!"],
+		["beatrice", "I will not. Come, you. Behind me.", "ما أوخر. تعال إنت. ورايه."],
+	],
+	"lost_day": [
+		["subaru", "I saved myself and lost her. Ram's face... I can't fix this day.", "خلصت نفسي وخسرتها. وجه رام... ما أگدر أصلح هاليوم."],
+		["beatrice", "Then stop hiding and find out what is hunting you all, I suppose.", "لعد بطّل تختل، واعرف شنو اللي دا يصيدكم كلكم، على ما أظن."],
+		["", "The same chill as the first night creeps over you. Something unseen pulls this day away...", "نفس البردة مال أول ليلة تمشي بجسمك. شي ما ينشاف يسحب هاليوم كله..."],
+	],
+	"again_four": [
+		["subaru", "Morning. Rem is alive. This time I don't run from her. I save everyone.", "صبح. ريم عايشة. هالمرة ما أنهزم منها. أخلص الكل."],
+	],
 	"intro": [
 		["", "One moment you were leaving a convenience store. The next...", "قبل لحظة جنت طالع من الماركت، وفجأة..."],
 		["subaru", "Stone streets, lizard-drawn carts... don't tell me I've been summoned to another world?!", "شوارع حجر وعربات تجرها سحالي... لا تكلي انسحبت لعالم ثاني؟!"],
@@ -338,6 +377,9 @@ const SCENES := {
 		["puck", "She doesn't say that to many people.", "ما تكول هالحجي لهواي ناس."],
 		["subaru", "This world has real magic. I want to understand it.", "هالعالم بيه سحر حقيقي. أريد أفهمه."],
 		["emilia", "Then ask Beatrice. She knows more than any of us.", "لعد اسأل بياتريس. تعرف أكثر من الكل."],
+		["subaru", "Emilia... when my work is done, would you go out with me? A date. To the village.", "إميليا... لمن أخلص شغلي، تطلعين وياي؟ موعد. للقرية."],
+		["emilia", "A date...? All right. I promise.", "موعد...؟ زين. أوعدك."],
+		["subaru", "She said yes! Now I just have to reach that day.", "وافقت! بس لازم أوصل لذاك اليوم."],
 	],
 	"magic": [
 		["subaru", "Teach me magic, great librarian.", "علميني السحر يا أمينة المكتبة العظيمة."],
@@ -560,10 +602,14 @@ const SCENES := {
 		["emilia", "The whole village is asking about you. Petra made you flowers.", "القرية كلها تسأل عنك. وبيترا سوتلك ورد."],
 		["emilia", "You're reckless, you know that? ...Thank you, Subaru.", "انت متهور، تدري؟ ...شكراً سوبارو."],
 		["subaru", "Worth it. All of it.", "تستاهل. كلها."],
+		["subaru", "I want to stay here. Beside you. You matter to me, Emilia.", "أريد أبقى هنا. يمچ. إنتي تهميني يا إميليا."],
+		["emilia", "...Then stay. And we still have a date to keep.", "...لعد ابقَ. وبعد عدنا موعد لازم نطلعه."],
 	],
 }
 # Faces for particular lines: scene -> line number -> mood
 const MOODS := {
+	"avoid_morning": {1: "shocked"}, "avoid_hide": {0: "neutral", 1: "worried"}, "rem_gone": {1: "sad", 2: "shocked", 3: "angry"},
+	"beatrice_shield": {1: "angry"}, "lost_day": {0: "sad"}, "kitchen_lesson": {1: "happy"}, "again_four": {0: "happy"}, "after_breakfast": {1: "happy"},
 	"intro": {1: "shocked", 2: "worried", 3: "neutral"}, "money": {1: "happy", 2: "angry", 3: "sad"},
 	"thugs": {0: "happy", 1: "angry", 2: "happy", 3: "happy"}, "stop": {0: "angry"},
 	"meet": {0: "worried", 1: "happy", 2: "neutral", 3: "happy", 4: "embarrassed"},
@@ -664,7 +710,8 @@ const CHOICES := {
 	"visit1": [["Stand in front of her", "وكف كدامها"], ["Hide behind the barrels", "اختل ورا البراميل"]],
 	"visit2": [["Let Rom handle it", "عوفها على روم"], ["Protect Felt", "احمي فيلت"]],
 	"work": [["Ask to work as a servant", "اطلب تشتغل خادم"]],
-	"night": [["Run for the hall", "اركض للصالة"], ["Stand your ground", "اثبت بمكانك"]],
+	"avoid": [["Say you are sick", "گول آني مريض"], ["Keep the door shut", "خلي الباب مسدود"]],
+	"night": [["Run", "اركض"], ["Stand your ground", "اثبت بمكانك"]],
 	"horn": [["Strike her horn", "اضرب قرنها"], ["Call her name", "ناديها باسمها"]],
 	"persuade": [["\"You are not less than your sister\"", "«إنتي مو أقل من أختج»"]],
 }
